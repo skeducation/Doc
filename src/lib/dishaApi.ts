@@ -106,11 +106,14 @@ export interface BatchItem {
   id: string;
   name: string;
   thumbnail: string;
+  description?: string;
   price?: string | number;
   mrp?: string | number;
+  validity?: string | number;
   startDate?: string;
   endDate?: string;
   examCategory?: string;
+  folderWiseCourse?: boolean;
   FolderWiseCourse?: number;
 }
 
@@ -730,13 +733,21 @@ export function buildOpenPdfNewTabUrl(
       ? batchIdOrParams
       : { batchId: batchIdOrParams, lectureId, chapterId, rawPdfUrl, pdfKey };
 
+  // When the API has already supplied a concrete PDF URL, proxy that exact file
+  // directly. The open-pdf resolver is only needed when no URL was supplied.
+  const suppliedUrl = String(params.rawPdfUrl || '').trim();
+  if (suppliedUrl.startsWith('/api/')) return suppliedUrl;
+  if (/^https?:\/\//i.test(suppliedUrl)) {
+    const direct = new URLSearchParams({ u: suppliedUrl });
+    if (params.pdfKey) direct.set('k', params.pdfKey);
+    return `/api/disha/pdf-file?${direct.toString()}`;
+  }
+
   const qs = new URLSearchParams({
     batchId: params.batchId,
     lectureId: (params.lectureId || '').replace(/_pdf$/, ''),
     chapterId: params.chapterId || '',
   });
-  if (params.rawPdfUrl) qs.set('u', params.rawPdfUrl);
-  if (params.pdfKey) qs.set('k', params.pdfKey);
   const creds = getSavedDishaCreds();
   if (creds) {
     qs.set('userId', creds.userId);
