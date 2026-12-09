@@ -3627,15 +3627,15 @@ app.get('/api/disha/live', async (req, res) => {
 
           for (const it of liveArr) {
             const formatted = formatLiveItem(it, cid, 1);
-            if (formatted && !seenIds.has(`live_${formatted.id}`)) {
-              seenIds.add(`live_${formatted.id}`);
+            if (formatted && !seenIds.has(`live_${cid}_${formatted.id}`)) {
+              seenIds.add(`live_${cid}_${formatted.id}`);
               liveNow.push(formatted);
             }
           }
           for (const it of upArr) {
             const formatted = formatLiveItem(it, cid, 2);
-            if (formatted && !seenIds.has(`up_${formatted.id}`)) {
-              seenIds.add(`up_${formatted.id}`);
+            if (formatted && !seenIds.has(`up_${cid}_${formatted.id}`)) {
+              seenIds.add(`up_${cid}_${formatted.id}`);
               upcoming.push(formatted);
             }
           }
@@ -3713,17 +3713,17 @@ app.get('/api/disha/live', async (req, res) => {
                   subjLabel
                 );
                 if (!formatted) continue;
-                if (vLiveStatus === 1 && !seenIds.has(`live_${formatted.id}`)) {
-                  seenIds.add(`live_${formatted.id}`);
+                if (vLiveStatus === 1 && !seenIds.has(`live_${cid}_${formatted.id}`)) {
+                  seenIds.add(`live_${cid}_${formatted.id}`);
                   liveNow.push(formatted);
                 } else if (
                   isFutureScheduledItem(v, formatted.published) &&
-                  !seenIds.has(`up_${formatted.id}`)
+                  !seenIds.has(`up_${cid}_${formatted.id}`)
                 ) {
-                  seenIds.add(`up_${formatted.id}`);
+                  seenIds.add(`up_${cid}_${formatted.id}`);
                   upcoming.push({ ...formatted, liveStatus: 2 });
-                } else if (!seenIds.has(formatted.id)) {
-                  seenIds.add(formatted.id);
+                } else if (!seenIds.has(`recent_${cid}_${formatted.id}`)) {
+                  seenIds.add(`recent_${cid}_${formatted.id}`);
                   recentLive.push(formatted);
                 }
               }
@@ -3776,17 +3776,17 @@ app.get('/api/disha/live', async (req, res) => {
         const cid = String(g.course_id || (rawBatchId !== 'all' ? rawBatchId : '57'));
         const formatted = formatLiveItem(g, cid, Number(g.live_status ?? 0));
         if (formatted && (formatted.streamUrl || formatted.embedUrl || formatted.videoId)) {
-          if (formatted.liveStatus === 1 && !seenIds.has(`live_${formatted.id}`)) {
-            seenIds.add(`live_${formatted.id}`);
+          if (formatted.liveStatus === 1 && !seenIds.has(`live_${cid}_${formatted.id}`)) {
+            seenIds.add(`live_${cid}_${formatted.id}`);
             liveNow.push(formatted);
           } else if (
             isFutureScheduledItem(g, formatted.published) &&
-            !seenIds.has(`up_${formatted.id}`)
+            !seenIds.has(`up_${cid}_${formatted.id}`)
           ) {
-            seenIds.add(`up_${formatted.id}`);
+            seenIds.add(`up_${cid}_${formatted.id}`);
             upcoming.push({ ...formatted, liveStatus: 2 });
-          } else if (!seenIds.has(formatted.id)) {
-            seenIds.add(formatted.id);
+          } else if (!seenIds.has(`recent_${cid}_${formatted.id}`)) {
+            seenIds.add(`recent_${cid}_${formatted.id}`);
             recentLive.push(formatted);
           }
         }
