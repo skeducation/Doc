@@ -3539,7 +3539,17 @@ app.get('/api/disha/live', async (req, res) => {
       const { time12h, dateLabel } = parseDateTimeDisplay(rawDate);
       const duration = String(item.duration || '');
       const chapterId = String(item.parent_id && Number(item.parent_id) > 0 ? item.parent_id : '');
-      const { streamUrl, embedUrl, playerUrl, qualities, videoId } = extractVideoUrlsFromRaw(item);
+      const {
+        streamUrl,
+        embedUrl,
+        playerUrl,
+        qualities,
+        videoId,
+        drmLicenseUrl,
+        drmLicenseToken,
+        drmCertificateUrl,
+        recordingType,
+      } = extractVideoUrlsFromRaw(item);
       const { pdfUrl, pdfKey, isEncrypted } = extractPdfFromRaw(item);
       const hasPdf = Boolean(pdfUrl || item.pdf_link || item.pdf_link2);
       const liveStatus = forcedStatus ?? Number(item.live_status ?? 0);
@@ -3551,9 +3561,16 @@ app.get('/api/disha/live', async (req, res) => {
       return {
         id,
         batchId: courseId,
+        resolvedBatchId: courseId,
         batchName: batchMeta.name,
         subjectName,
         chapterId,
+        resolvedChapterId: chapterId,
+        recordingSchedule: String(item.recording_schedule || ''),
+        drmLicenseUrl,
+        drmLicenseToken,
+        drmCertificateUrl,
+        recordingType,
         title,
         thumbnail: thumb,
         duration,
