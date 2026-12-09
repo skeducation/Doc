@@ -3320,7 +3320,7 @@ const handleMediaProxy = async (req: express.Request, res: express.Response) => 
       (buffer.length >= 4 && buffer[0] === 0x25 && buffer[1] === 0x50 && buffer[2] === 0x44 && buffer[3] === 0x46)
     ) {
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', 'inline; filename="gb-study-notes.pdf"');
+      res.setHeader('Content-Disposition', 'inline; filename="himdoc-notes.pdf"');
     } else if (contentType) {
       res.setHeader('Content-Type', contentType);
     }
@@ -4175,11 +4175,11 @@ app.get('/api/disha/download-video', async (req, res) => {
     const effectiveCourseId = resolveEffectiveCourseId(rawBatchId);
     const lectureId = String(req.query.lectureId || req.query.video_id || '');
     const chapterId = String(req.query.chapterId || req.query.chapter_id || '');
-    const rawTitle = String(req.query.title || 'GB_STUDY_Lecture').trim();
+    const rawTitle = String(req.query.title || 'HIMDOC-Lecture').trim();
     const safeFilename = `${rawTitle
       .replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_')
       .replace(/\s+/g, '_')
-      .slice(0, 90) || 'GB_STUDY_Lecture'}.mp4`;
+      .slice(0, 90) || 'HIMDOC-Lecture'}.mp4`;
 
     const owner = await getBatchOwnerCreds(effectiveCourseId);
     let raw: any = lectureId
@@ -4281,7 +4281,7 @@ app.get('/api/disha/download-video', async (req, res) => {
           res.setHeader('Content-Type', 'video/mp4');
           res.setHeader(
             'Content-Disposition',
-            `attachment; filename="GB_STUDY_${lectureId || 'Class'}.mp4"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`
+            `attachment; filename="HIMDOC_${lectureId || 'Class'}.mp4"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`
           );
           res.setHeader('Cache-Control', 'no-store');
 
@@ -4395,7 +4395,7 @@ app.get('/api/disha/download-video', async (req, res) => {
           if (cl) res.setHeader('Content-Length', cl);
           res.setHeader(
             'Content-Disposition',
-            `attachment; filename="GB_STUDY_${lectureId || 'Class'}.mp4"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`
+            `attachment; filename="HIMDOC_${lectureId || 'Class'}.mp4"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`
           );
           Readable.fromWeb(upRes.body as any).pipe(res);
           return;
@@ -4410,7 +4410,7 @@ app.get('/api/disha/download-video', async (req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="GB_STUDY_${lectureId || 'Class'}.html"; filename*=UTF-8''${encodeURIComponent(htmlFilename)}`
+        `attachment; filename="HIMDOC_${lectureId || 'Class'}.html"; filename*=UTF-8''${encodeURIComponent(htmlFilename)}`
       );
       res.send(offlineHtml);
       return;
@@ -4429,7 +4429,7 @@ app.get('/api/disha/download-video', async (req, res) => {
       res.setHeader('Content-Type', 'video/mp4');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="GB_STUDY_${lectureId || 'Class'}.mp4"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`
+        `attachment; filename="HIMDOC_${lectureId || 'Class'}.mp4"; filename*=UTF-8''${encodeURIComponent(safeFilename)}`
       );
 
       if (isM3u8) {
