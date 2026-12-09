@@ -3050,12 +3050,7 @@ const resolveDishaPdfInfo = async (
       String(raw?.course_id || batchId),
       effectiveCourseId
     );
-    const candidateCourseIds = Array.from(
-      new Set([
-        fetchCourseId,
-        fetchCourseId.includes('_') ? effectiveCourseId : `66_${effectiveCourseId}`,
-      ])
-    ).filter(Boolean);
+    const candidateCourseIds = fetchCourseId ? [fetchCourseId] : [];
     const candidateOwners = getCandidateCourseOwners(batchId || effectiveCourseId);
 
     for (const cOwner of candidateOwners.slice(0, 2)) {
@@ -4105,12 +4100,7 @@ app.get('/api/disha/download-video', async (req, res) => {
         String(raw?.course_id || rawBatchId),
         effectiveCourseId
       );
-      const candidateCourseIds = Array.from(
-        new Set([
-          fetchCourseId,
-          fetchCourseId.includes('_') ? effectiveCourseId : `66_${effectiveCourseId}`,
-        ])
-      ).filter(Boolean);
+      const candidateCourseIds = fetchCourseId ? [fetchCourseId] : [];
 
       for (const cidTry of candidateCourseIds) {
         try {
