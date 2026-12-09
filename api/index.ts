@@ -1350,16 +1350,72 @@ app.post('/api/public/disha-record', async (req, res) => {
   }
 });
 
-// 3. Public Disha batch catalog. Prefer the exact owner-supplied API response;
-// retain the legacy catalog only as a fallback if that public endpoint is unavailable.
+// 3. Disha batch catalog.
+// Use the same native Disha catalog endpoint as the reference implementation so
+// batch IDs stay aligned with the corresponding course folders and owner mapping.
+// Keep the supplied public catalog as a fallback only.
 app.get('/api/disha/batches', async (_req, res) => {
+  const normalizeBatches = (list: any[], source: string) => {
+    const seen = new Set<string>();
+    return list
+      .filter((b: any) => b && (b.id ?? b.course_id) != null)
+      .map((b: any) => {
+        const rawThumb = String(b.course_thumbnail || b.thumbnail || '').trim();
+        const thumbnail = /^https?:\/\//i.test(rawThumb)
+          ? rawThumb
+          : rawThumb.startsWith('//')
+            ? `https:${rawThumb}`
+            : '/himapp-icon.webp';
+        return {
+          id: String(b.id ?? b.course_id),
+          name: String(b.course_name || b.name || b.Title || '').trim(),
+          thumbnail,
+          description: String(b.course_description || b.description || ''),
+          price: b.price ?? '',
+          mrp: b.mrp ?? '',
+          validity: b.validity || '',
+          startDate: b.start_date || b.startDate || '',
+          endDate: b.end_date || b.endDate || '',
+          folderWiseCourse: Number(b.folder_wise_course ?? b.folderWiseCourse ?? 1) === 1,
+        };
+      })
+      .filter((b: any) => {
+        if (!b.id || !b.name || seen.has(b.id)) return false;
+        seen.add(b.id);
+        return true;
+      });
+  };
+
+  try {
+    const nativeJson = await dishaGet(
+      '/get/courselistnewv2?exam_name=&start=-1&userid=0',
+      undefined,
+      undefined,
+      60000
+    );
+    const nativeList = Array.isArray(nativeJson?.data) ? nativeJson.data : [];
+    const nativeBatches = normalizeBatches(
+      nativeList.filter((b: any) => String(b?.type || 'COURSE').toUpperCase() === 'COURSE'),
+      'disha-native'
+    );
+    if (nativeBatches.length > 0) {
+      res.json({
+        success: true,
+        count: nativeBatches.length,
+        batches: nativeBatches,
+        data: nativeBatches,
+        source: 'disha-native-catalog',
+      });
+      return;
+    }
+  } catch (error) {
+    console.warn('[HIMDOC_NATIVE_BATCH_CATALOG]', error instanceof Error ? error.message : 'unavailable');
+  }
+
   try {
     const catalogResponse = await fetch(
       'https://gb-study-dishaonlineclasses.ai.studio/api/Disha/batches',
-      {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(12000),
-      }
+      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) }
     );
     const catalogJson: any = await catalogResponse.json().catch(() => null);
     const publicList = Array.isArray(catalogJson?.batches)
@@ -1367,98 +1423,32 @@ app.get('/api/disha/batches', async (_req, res) => {
       : Array.isArray(catalogJson?.data)
         ? catalogJson.data
         : [];
-
-    if (catalogResponse.ok && catalogJson?.success !== false && publicList.length > 0) {
-      const batches = publicList
-        .filter((b: any) => b && (b.id ?? b.course_id) != null)
-        .map((b: any) => {
-          const rawThumb = String(b.thumbnail || b.course_thumbnail || '').trim();
-          const thumbnail = /^https?:\/\//i.test(rawThumb)
-            ? rawThumb
-            : rawThumb.startsWith('//')
-              ? `https:${rawThumb}`
-              : '/himapp-icon.webp';
-          return {
-            id: String(b.id ?? b.course_id),
-            name: String(b.name || b.course_name || b.Title || '').trim(),
-            thumbnail,
-            description: String(b.description || b.course_description || ''),
-            price: b.price ?? '',
-            mrp: b.mrp ?? '',
-            validity: b.validity ?? '',
-            startDate: b.startDate || b.start_date || '',
-            endDate: b.endDate || b.end_date || '',
-            folderWiseCourse: Boolean(b.folderWiseCourse ?? b.folder_wise_course ?? false),
-          };
-        })
-        .filter((b: any) => b.id && b.name);
-
-      if (batches.length > 0) {
-        res.json({
-          success: true,
-          count: Number(catalogJson.count) || batches.length,
-          batches,
-          data: batches,
-          source: 'gb-study-dishaonlineclasses.ai.studio',
-        });
-        return;
-      }
-    }
-    throw new Error(`Public batch API returned HTTP ${catalogResponse.status} or an empty catalog`);
-  } catch (catalogError) {
-    console.warn(
-      '[HIMDOC_BATCH_API_FALLBACK]',
-      catalogError instanceof Error ? catalogError.message : 'Public batch API unavailable'
-    );
-  }
-
-  try {
-    const allJson = await dishaGet(
-      '/get/courselistnewv2?exam_name=&start=-1&userid=0',
-      undefined,
-      undefined,
-      60000
-    ).catch(() => ({ data: [] }));
-    const rawList = Array.isArray(allJson?.data) ? allJson.data : [];
-    const catalogList = rawList
-      .filter((b: any) => String(b?.type || 'COURSE').toUpperCase() === 'COURSE' && b?.id)
-      .map((b: any) => {
-        const rawThumb = String(b.course_thumbnail || b.thumbnail || '').trim();
-        const validThumb = /^https?:\/\//i.test(rawThumb)
-          ? rawThumb
-          : rawThumb.startsWith('//')
-            ? `https:${rawThumb}`
-            : '';
-        return {
-          id: String(b.id),
-          name: String(b.course_name || b.name || '').trim(),
-          thumbnail: validThumb || '/himapp-icon.webp',
-          description: b.course_description || '',
-          price: b.price ?? '',
-          mrp: b.mrp ?? '',
-          validity: b.validity || '12 Months',
-          startDate: b.start_date || '',
-          endDate: b.end_date || '',
-          folderWiseCourse: Number(b.folder_wise_course ?? 1) === 1,
-        };
+    const batches = normalizeBatches(publicList, 'public-fallback');
+    if (catalogResponse.ok && catalogJson?.success !== false && batches.length > 0) {
+      res.json({
+        success: true,
+        count: batches.length,
+        batches,
+        data: batches,
+        source: 'gb-study-dishaonlineclasses.ai.studio-fallback',
       });
-    const seen = new Set<string>();
-    const merged: any[] = [];
-    for (const item of [...catalogList, ...BUILTIN_BATCH_CATALOG]) {
-      if (!item.id || seen.has(item.id)) continue;
-      seen.add(item.id);
-      merged.push(item);
+      return;
     }
-    res.json({ success: true, count: merged.length, batches: merged, data: merged, source: 'legacy-fallback' });
-  } catch {
-    res.json({
-      success: true,
-      count: BUILTIN_BATCH_CATALOG.length,
-      batches: [...BUILTIN_BATCH_CATALOG],
-      data: [...BUILTIN_BATCH_CATALOG],
-      source: 'builtin-fallback',
-    });
+  } catch (error) {
+    console.warn('[HIMDOC_PUBLIC_BATCH_CATALOG]', error instanceof Error ? error.message : 'unavailable');
   }
+
+  const fallback = BUILTIN_BATCH_CATALOG.map((b: any) => ({
+    ...b,
+    thumbnail: b.thumbnail || '/himapp-icon.webp',
+  }));
+  res.json({
+    success: true,
+    count: fallback.length,
+    batches: fallback,
+    data: fallback,
+    source: 'builtin-fallback',
+  });
 });
 
 // 4. Disha Subjects (Calls folder_contentsv3 with batch owner credentials + supports sibling Crash Course trees for 88 & 91)
