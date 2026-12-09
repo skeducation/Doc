@@ -311,16 +311,6 @@ export function App() {
 
   const [toast, setToast] = useState<string | null>(null);
 
-  // Disha Account / Token Modal State
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authMode, setAuthMode] = useState<'credentials' | 'token'>('credentials');
-  const [phoneInput, setPhoneInput] = useState('');
-  const [passwordInput, setPasswordInput] = useState('');
-  const [userIdInput, setUserIdInput] = useState('');
-  const [tokenInput, setTokenInput] = useState('');
-  const [authLoading, setAuthLoading] = useState(false);
-  const [hasCustomToken, setHasCustomToken] = useState<boolean>(() => Boolean(getSavedDishaCreds()));
-
   // Sync themePreference ('light' | 'dark' | 'system') on <html>
   useEffect(() => {
     const root = document.documentElement;
@@ -895,47 +885,6 @@ export function App() {
     }
   };
 
-  // Auth Handlers
-  const handleLoginSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthLoading(true);
-    try {
-      if (authMode === 'credentials') {
-        await loginDishaDirect(phoneInput, passwordInput);
-        setHasCustomToken(true);
-        setShowAuthModal(false);
-        showToast('Logged in to Disha Classes successfully!');
-        loadBatches();
-      } else {
-        if (!tokenInput.trim() || !userIdInput.trim()) {
-          showToast('Please enter both User ID and JWT Token');
-        } else {
-          saveDishaCreds({
-            userId: userIdInput.trim(),
-            token: tokenInput.trim(),
-          });
-          setHasCustomToken(true);
-          setShowAuthModal(false);
-          showToast('Custom Disha credentials saved!');
-          loadBatches();
-        }
-      }
-    } catch (err: any) {
-      showToast(err?.message || 'Login failed');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  const handleResetToken = () => {
-    clearDishaCreds();
-    setHasCustomToken(false);
-    setTokenInput('');
-    setUserIdInput('');
-    showToast('Reverted to built-in HIMDOC multi-batch access');
-    setShowAuthModal(false);
-  };
-
   const matchesCategory = (batch: BatchItem, filter: CategoryFilter): boolean => {
     if (filter === 'all') return true;
     const t = batch.name.toLowerCase();
@@ -1412,16 +1361,6 @@ export function App() {
           </div>
 
           <div className="pt-4 pb-2 border-t border-slate-200 dark:border-gray-700 text-center space-y-2">
-            <button
-              onClick={() => {
-                setDrawerOpen(false);
-                setShowAuthModal(true);
-              }}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border border-slate-200 dark:border-gray-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer"
-            >
-              <KeyRound className="h-3.5 w-3.5 text-[#5a4bda]" />
-              <span>Direct Login: Enabled</span>
-            </button>
             <p className="text-[11px] text-gray-400">
               Powered by <span data-himdoc-brand="1" className="text-red-600 font-bold underline">HIMDOC</span>
             </p>
@@ -3360,19 +3299,12 @@ export function App() {
                       <div className="flex flex-wrap gap-2">
                         <span className="inline-flex items-center gap-1 rounded-full bg-green-500/10 px-2.5 py-0.5 text-xs font-medium text-green-600 dark:text-green-400">
                           <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
-                          Direct Login: Enabled
+                          Direct Access: Enabled
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">
                           Version 2.0
                         </span>
                       </div>
-                      <button
-                        onClick={() => setShowAuthModal(true)}
-                        className="inline-flex items-center gap-2 rounded-md border border-slate-200 dark:border-gray-700 px-3 py-1.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer"
-                      >
-                        <KeyRound className="h-3.5 w-3.5 text-[#5a4bda]" />
-                        <span>Configure Disha Account / Token</span>
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -3427,8 +3359,8 @@ export function App() {
         </div>
       )}
 
-      {/* Disha Account / Token Settings Modal */}
-      {showAuthModal && (
+      {/* Account login removed: public HIMDOC batches use server-managed access. */}
+      {false && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 overflow-hidden shadow-2xl">
             <div className="px-5 py-4 bg-[#5a4bda] text-white flex items-center justify-between">
