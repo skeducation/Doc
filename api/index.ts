@@ -1834,7 +1834,7 @@ app.get('/api/disha/lectures', async (req, res) => {
           drmLicenseToken,
           drmCertificateUrl,
           recordingType,
-          recordingSchedule: String(item.recording_schedule || ''),
+          recordingSchedule: cleanDishaTextOrUrl(item.recording_schedule),
           pdfUrl,
           pdfKey,
           isPdfEncrypted: isEncrypted,
