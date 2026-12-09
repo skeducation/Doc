@@ -3039,7 +3039,12 @@ const resolveDishaPdfInfo = async (
       String(raw?.course_id || batchId),
       effectiveCourseId
     );
-    const candidateCourseIds = fetchCourseId ? [fetchCourseId] : [];
+    const candidateCourseIds = Array.from(new Set([
+      fetchCourseId,
+      fetchCourseId.includes('_') ? effectiveCourseId : (effectiveCourseId ? `66_${effectiveCourseId}` : ''),
+    ])).filter((candidateId) =>
+      Boolean(candidateId) && resolveEffectiveCourseId(candidateId) === effectiveCourseId
+    );
     const candidateOwners = getCandidateCourseOwners(batchId || effectiveCourseId);
 
     for (const cOwner of candidateOwners.slice(0, 2)) {
@@ -3555,7 +3560,7 @@ app.get('/api/disha/live', async (req, res) => {
         subjectName,
         chapterId,
         resolvedChapterId: chapterId,
-        recordingSchedule: String(item.recording_schedule || ''),
+        recordingSchedule: cleanDishaTextOrUrl(item.recording_schedule),
         drmLicenseUrl,
         drmLicenseToken,
         drmCertificateUrl,
@@ -4106,7 +4111,12 @@ app.get('/api/disha/download-video', async (req, res) => {
         String(raw?.course_id || rawBatchId),
         effectiveCourseId
       );
-      const candidateCourseIds = fetchCourseId ? [fetchCourseId] : [];
+      const candidateCourseIds = Array.from(new Set([
+      fetchCourseId,
+      fetchCourseId.includes('_') ? effectiveCourseId : (effectiveCourseId ? `66_${effectiveCourseId}` : ''),
+    ])).filter((candidateId) =>
+      Boolean(candidateId) && resolveEffectiveCourseId(candidateId) === effectiveCourseId
+    );
 
       for (const cidTry of candidateCourseIds) {
         try {
