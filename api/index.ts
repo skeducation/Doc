@@ -1728,7 +1728,7 @@ app.get('/api/disha/lectures', async (req, res) => {
       const itemCourseId = resolveCompositeCourseId(String(item.course_id || batchId), effectiveCourseId);
       setResolvedLectureCacheItem(`${effectiveCourseId}:${id}`, item);
       setResolvedLectureCacheItem(`${itemCourseId}:${id}`, item);
-      setResolvedLectureCacheItem(id, item);
+      // Never index a lecture by its bare ID: IDs can repeat across courses.
 
       const itemParentId = String(item.__resolvedParentId || chapterId || item.parent_id);
       const title = item.Title || item.title || item.name || 'Untitled';
@@ -1931,11 +1931,10 @@ function ensureVaultItemsIndexed(): void {
       if (!it || typeof it !== 'object' || !it.id) continue;
       if (String(it.material_type || '').toUpperCase() === 'FOLDER') continue;
       const idStr = String(it.id);
-      const cid = resolveEffectiveCourseId(String(it.course_id || ''));
-      setResolvedLectureCacheItem(idStr, it);
-      if (cid) {
-        setResolvedLectureCacheItem(`${cid}:${idStr}`, it);
-      }
+      const rawCourseId = String(it.course_id || '');
+      if (!rawCourseId) continue;
+      const cid = resolveEffectiveCourseId(rawCourseId);
+      if (cid) setResolvedLectureCacheItem(`${cid}:${idStr}`, it);
     }
   }
 }
@@ -1956,9 +1955,7 @@ async function findItemInChapterOrSubfolders(
 ): Promise<any | null> {
   if (!lectureId) return null;
   ensureVaultItemsIndexed();
-  const cachedById =
-    resolvedItemByIdCache.get(`${courseId}:${lectureId}`) ||
-    resolvedItemByIdCache.get(lectureId);
+  const cachedById = resolvedItemByIdCache.get(`${courseId}:${lectureId}`);
   if (cachedById && (cachedById.file_link || cachedById.recording_schedule || cachedById.video_player_token || cachedById.pdf_link)) {
     return cachedById;
   }
@@ -1975,7 +1972,7 @@ async function findItemInChapterOrSubfolders(
     for (const it of items) {
       if (it?.id && String(it.material_type || '').toUpperCase() !== 'FOLDER') {
         setResolvedLectureCacheItem(`${courseId}:${String(it.id)}`, it);
-        setResolvedLectureCacheItem(String(it.id), it);
+        // Course-scoped cache only; do not share IDs across batches.
       }
     }
     const direct = items.find((x: any) => String(x.id) === lectureId);
@@ -1998,7 +1995,7 @@ async function findItemInChapterOrSubfolders(
           level2Folders.push(it);
         } else if (it?.id) {
           setResolvedLectureCacheItem(`${courseId}:${String(it.id)}`, it);
-          setResolvedLectureCacheItem(String(it.id), it);
+          // Course-scoped cache only; do not share IDs across batches.
         }
       }
       const found = subItems.find((x: any) => String(x.id) === lectureId);
@@ -2462,7 +2459,7 @@ app.get('/api/disha/video', async (req, res) => {
       if (targetLectureId) {
         setResolvedLectureCacheItem(`${effectiveCourseId}:${targetLectureId}`, raw);
         setResolvedLectureCacheItem(`${fetchCourseId}:${targetLectureId}`, raw);
-        setResolvedLectureCacheItem(targetLectureId, raw);
+        // Keep lecture detail cache scoped to its effective course.
       }
       const detailExt = extractVideoUrlsFromRaw(raw);
       const detailPdf = extractPdfFromRaw(raw);
@@ -2859,11 +2856,10 @@ app.post('/api/disha/resolve-raw', async (req, res) => {
       effectiveCourseId
     );
     if (lectureId) {
-      const existing = resolvedItemByIdCache.get(lectureId) || {};
+      const existing = resolvedItemByIdCache.get(`${effectiveCourseId}:${lectureId}`) || {};
       const merged = { ...existing, ...raw };
       resolvedItemByIdCache.set(`${effectiveCourseId}:${lectureId}`, merged);
       resolvedItemByIdCache.set(`${fetchCourseId}:${lectureId}`, merged);
-      resolvedItemByIdCache.set(lectureId, merged);
     }
     if (owner?.userId && lectureId) {
       const pathWithQuery = `/get/fetchVideoDetailsById?course_id=${encodeURIComponent(fetchCourseId)}&video_id=${encodeURIComponent(lectureId)}&ytflag=0&folder_wise_course=1`;
@@ -3163,7 +3159,7 @@ const resolveDishaPdfInfo = async (
           if (detailJson?.data && typeof detailJson.data === 'object') {
             raw = raw ? { ...raw, ...detailJson.data } : detailJson.data;
             resolvedItemByIdCache.set(`${effectiveCourseId}:${cleanLectureId}`, raw);
-            resolvedItemByIdCache.set(cleanLectureId, raw);
+            // Never write a bare lecture ID; batch/course identity is required.
             pdfInfo = extractPdfFromRaw(raw);
           }
         } catch {
@@ -4183,9 +4179,7 @@ app.get('/api/disha/download-video', async (req, res) => {
 
     const owner = await getBatchOwnerCreds(effectiveCourseId);
     let raw: any = lectureId
-      ? resolvedItemByIdCache.get(`${effectiveCourseId}:${lectureId}`) ||
-        resolvedItemByIdCache.get(lectureId) ||
-        null
+      ? resolvedItemByIdCache.get(`${effectiveCourseId}:${lectureId}`) || null
       : null;
     let extracted = {
       streamUrl: String(req.query.streamUrl || ''),
