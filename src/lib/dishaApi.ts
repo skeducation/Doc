@@ -458,50 +458,38 @@ export async function fetchLecturesAndPdfs(
   chapterName = '',
   subjectName = ''
 ): Promise<{ lectures: LectureItem[]; pdfs: PdfItem[]; subFolders?: SubFolderItem[] }> {
-  const vaultKey = `lectures:v3:${batchId}:${subjectId}:${chapterId}:${isFolder}`;
-  if (inFlightClientRequests.has(vaultKey)) {
-    return inFlightClientRequests.get(vaultKey)!;
+  // Media URLs are often signed and expire. Never reuse persisted lecture/PDF URLs
+  // across page sessions; doing so caused stale links and cross-batch confusion.
+  const requestKey = `lectures:v4:${batchId}:${subjectId}:${chapterId}:${isFolder}`;
+  if (inFlightClientRequests.has(requestKey)) {
+    return inFlightClientRequests.get(requestKey)!;
   }
 
   const task = (async () => {
-    try {
-      const qs = new URLSearchParams({
-        batchId,
-        subjectId,
-        chapterId,
-        isFolder: isFolder ? '1' : '0',
-        chapterName,
-        subjectName,
-      });
-      const json = await gbProtectedFetch(`/api/disha/lectures?${qs.toString()}`);
-      if (
-        json?.success &&
-        ((json.lectures && json.lectures.length > 0) ||
-          (json.pdfs && json.pdfs.length > 0) ||
-          (json.subFolders && json.subFolders.length > 0))
-      ) {
-        const result = {
-          lectures: Array.isArray(json.lectures) ? json.lectures : [],
-          pdfs: Array.isArray(json.pdfs) ? json.pdfs : [],
-          subFolders: Array.isArray(json.subFolders) ? json.subFolders : [],
-        };
-        saveToBrowserVault(vaultKey, result);
-        return result;
-      }
-    } catch {
-      // Fallback to browser vault
+    const qs = new URLSearchParams({
+      batchId,
+      subjectId,
+      chapterId,
+      isFolder: isFolder ? '1' : '0',
+      chapterName,
+      subjectName,
+    });
+    const json = await gbProtectedFetch(`/api/disha/lectures?${qs.toString()}`);
+    if (!json?.success) {
+      throw new Error(json?.error || 'Unable to load current lecture list');
     }
-
-    const cached = browserLastGoodVault.get(vaultKey);
-    if (cached) return cached;
-    return { lectures: [], pdfs: [], subFolders: [] };
+    return {
+      lectures: Array.isArray(json.lectures) ? json.lectures : [],
+      pdfs: Array.isArray(json.pdfs) ? json.pdfs : [],
+      subFolders: Array.isArray(json.subFolders) ? json.subFolders : [],
+    };
   })();
 
-  inFlightClientRequests.set(vaultKey, task);
+  inFlightClientRequests.set(requestKey, task);
   try {
     return await task;
   } finally {
-    inFlightClientRequests.delete(vaultKey);
+    inFlightClientRequests.delete(requestKey);
   }
 }
 
