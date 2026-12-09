@@ -2016,7 +2016,6 @@ async function findItemInChapterOrSubfolders(
           level3Folders.push(it);
         } else if (it?.id) {
           setResolvedLectureCacheItem(`${courseId}:${String(it.id)}`, it);
-          setResolvedLectureCacheItem(String(it.id), it);
         }
       }
       const found2 = lfItems.find((x: any) => String(x.id) === lectureId);
@@ -2034,7 +2033,6 @@ async function findItemInChapterOrSubfolders(
       for (const it of tfItems) {
         if (it?.id && String(it.material_type || '').toUpperCase() !== 'FOLDER') {
           setResolvedLectureCacheItem(`${courseId}:${String(it.id)}`, it);
-          setResolvedLectureCacheItem(String(it.id), it);
         }
       }
       const found3 = tfItems.find((x: any) => String(x.id) === lectureId);
@@ -3169,33 +3167,8 @@ const resolveDishaPdfInfo = async (
     }
   }
 
-  // 3. Cross-batch / same-chapter PDF fallback so notes never fail to open
-  if (!pdfInfo.pdfUrl) {
-    const targetTitle = normalizeTitleBaseTopic(raw?.Title || raw?.title || '');
-    const targetParent = String(raw?.__resolvedParentId || raw?.parent_id || chapterId || '');
-    let bestPdf = { pdfUrl: '', pdfKey: '', isEncrypted: false };
-    let bestScore = -1;
-
-    for (const [, item] of resolvedItemByIdCache.entries()) {
-      if (!item || typeof item !== 'object') continue;
-      const extP = extractPdfFromRaw(item);
-      if (!extP.pdfUrl) continue;
-      let score = 1;
-      const itTitle = normalizeTitleBaseTopic(item.Title || item.title || '');
-      const itParent = String(item.__resolvedParentId || item.parent_id || '');
-      if (targetTitle && itTitle && itTitle === targetTitle) score += 200;
-      if (targetParent && itParent && itParent === targetParent) score += 100;
-      if (resolveEffectiveCourseId(String(item.course_id || '')) === effectiveCourseId) score += 30;
-      if (score > bestScore) {
-        bestScore = score;
-        bestPdf = extP;
-        if (!raw) raw = item;
-      }
-    }
-    if (bestPdf.pdfUrl) {
-      pdfInfo = bestPdf;
-    }
-  }
+  // Never substitute a PDF from another batch or a similarly named lecture.
+  // If this exact batch/lecture has no PDF, return not-found instead of unrelated notes.
 
   return { raw, pdfInfo };
 };
