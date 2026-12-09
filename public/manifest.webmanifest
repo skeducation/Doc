@@ -1,0 +1,18 @@
+{
+  "name": "HIMDOC",
+  "short_name": "HIMDOC",
+  "description": "HIMDOC study batches, lectures, PDFs and notes",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "icons": [
+    {
+      "src": "/himapp-icon.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
+  ]
+}
