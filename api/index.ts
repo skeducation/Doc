@@ -1032,13 +1032,13 @@ app.use((req, res, next) => {
     // 0. Enforce Cryptographic Brand & Icon Integrity Lock + Authorized AI Studio Instance Lock + Live DOM Brand & Telegram Lock
     const host = String(req.headers['host'] || '').toLowerCase();
     const domBrand = String(req.headers['x-gb-dom-brand'] || 'HIMDOC').trim();
-    const domTg = String(req.headers['x-gb-telegram'] || 'https://t.me/GBFreestudy').trim();
+    const domTg = String(req.headers['x-gb-telegram'] || 'https://t.me/HIMAPPS').trim();
     const liveCheck = verifyAndDeriveBrandKey();
     if (
       !liveCheck.intact ||
       !isAuthorizedAiStudioHost(host) ||
       domBrand !== 'HIMDOC' ||
-      domTg !== 'https://t.me/GBFreestudy'
+      domTg !== 'https://t.me/HIMAPPS'
     ) {
       res.status(403).json({
         success: false,
