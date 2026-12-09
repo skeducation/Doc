@@ -4,7 +4,7 @@ const STORAGE_KEY = 'gb_study_disha_creds';
 const BROWSER_VAULT_KEY = 'gb_study_browser_vault_v8';
 const AUTHORIZED_AISTUDIO_HOST_IDS = ['bp2pe6haf2dwum4edpuevn', '768338309943'];
 export const GB_IMMUTABLE_BRAND = 'HIMDOC';
-export const GB_IMMUTABLE_TELEGRAM_URL = 'https://t.me/GBFreestudy';
+export const GB_IMMUTABLE_TELEGRAM_URL = 'https://t.me/HIMAPPS';
 
 export function getLiveDomTelegramUrl(): string {
   return GB_IMMUTABLE_TELEGRAM_URL;
@@ -17,13 +17,14 @@ export function getLiveDomBrandToken(): string {
 export function isGbBrandAndHostIntact(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return true;
   if (GB_IMMUTABLE_BRAND !== 'HIMDOC') return false;
-  if (GB_IMMUTABLE_TELEGRAM_URL !== 'https://t.me/GBFreestudy') return false;
+  if (GB_IMMUTABLE_TELEGRAM_URL !== 'https://t.me/HIMAPPS') return false;
 
   const host = (window.location.hostname || '').toLowerCase();
   // Owner's authorized Cloud Run / AI Studio instances and local dev are always trusted
   if (
     host === 'localhost' ||
     host === '127.0.0.1' ||
+    host === 'himdoc-production.up.railway.app' ||
     AUTHORIZED_AISTUDIO_HOST_IDS.some((id) => host.includes(id)) ||
     host === 'gb-study-dishaonlineclasses2.ai.studio' ||
     host.startsWith('gb-study')
