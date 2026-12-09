@@ -675,6 +675,22 @@ async function dishaFolderContents(
   return v2Json || v3Json || { data: [] };
 }
 
+function cleanDishaTextOrUrl(val: any): string {
+  if (!val) return '';
+  const s = String(val).trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  if (
+    s.includes(':') &&
+    !s.includes(' ') &&
+    !/^\d{4}-\d{2}-\d{2}/.test(s) &&
+    /^[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$/.test(s)
+  ) {
+    return decryptDishaField(s).trim();
+  }
+  return s;
+}
+
 function isRealMediaUrl(url: string): boolean {
   if (!url || !isAllowedMediaUrl(url)) return false;
   try {
@@ -3444,22 +3460,6 @@ app.get('/api/disha/live', async (req, res) => {
     for (const b of BUILTIN_BATCH_CATALOG) {
       batchNameLookup.set(String(b.id), { name: b.name, thumbnail: b.thumbnail });
     }
-
-    const cleanDishaTextOrUrl = (val: any): string => {
-      if (!val) return '';
-      const s = String(val).trim();
-      if (!s) return '';
-      if (/^https?:\/\//i.test(s)) return s;
-      if (
-        s.includes(':') &&
-        !s.includes(' ') &&
-        !/^\d{4}-\d{2}-\d{2}/.test(s) &&
-        /^[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$/.test(s)
-      ) {
-        return decryptDishaField(s).trim();
-      }
-      return s;
-    };
 
     const parseDateTimeDisplay = (rawDate: string): { time12h: string; dateLabel: string } => {
       const s = String(rawDate || '').trim();
