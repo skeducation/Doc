@@ -1495,7 +1495,7 @@ export const PdfViewerView: React.FC<PdfViewerModalProps> = ({
     const target = blobUrl || pdfUrl;
     const a = document.createElement('a');
     a.href = target;
-    a.download = `${(title || 'GB-STUDY-Notes').replace(/[^a-zA-Z0-9_-]+/g, '_')}.pdf`;
+    a.download = `${(title || 'HIMDOC-Notes').replace(/[^a-zA-Z0-9_-]+/g, '_')}.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
