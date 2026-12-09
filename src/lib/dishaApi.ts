@@ -458,7 +458,7 @@ export async function fetchLecturesAndPdfs(
   chapterName = '',
   subjectName = ''
 ): Promise<{ lectures: LectureItem[]; pdfs: PdfItem[]; subFolders?: SubFolderItem[] }> {
-  const vaultKey = `lectures:${batchId}:${subjectId}:${chapterId}:${isFolder}`;
+  const vaultKey = `lectures:v3:${batchId}:${subjectId}:${chapterId}:${isFolder}`;
   if (inFlightClientRequests.has(vaultKey)) {
     return inFlightClientRequests.get(vaultKey)!;
   }
@@ -814,7 +814,7 @@ export async function fetchLiveClasses(
   upcoming: LiveClassItem[];
   recentLive: LiveClassItem[];
 }> {
-  const vaultKey = `live:${batchId}`;
+  const vaultKey = `live:v2:${batchId}`;
   if (inFlightClientRequests.has(vaultKey)) {
     return inFlightClientRequests.get(vaultKey)!;
   }
