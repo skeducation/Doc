@@ -770,7 +770,7 @@ export function buildDownloadVideoUrl(params: {
     batchId: params.batchId || '57',
     lectureId: params.lectureId || '',
     chapterId: params.chapterId || '',
-    title: params.title || 'GB_STUDY_Lecture',
+    title: params.title || 'HIMDOC-Lecture',
   });
   if (params.streamUrl) qs.set('streamUrl', params.streamUrl);
   if (params.videoId) qs.set('videoId', params.videoId);
@@ -786,10 +786,10 @@ export function triggerDirectVideoDownload(params: {
   videoId?: string;
 }): string {
   const downloadUrl = buildDownloadVideoUrl(params);
-  const safeName = `${(params.title || 'GB_STUDY_Lecture')
+  const safeName = `${(params.title || 'HIMDOC-Lecture')
     .replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_')
     .replace(/\s+/g, '_')
-    .slice(0, 80) || 'GB_STUDY_Lecture'}.mp4`;
+    .slice(0, 80) || 'HIMDOC-Lecture'}.mp4`;
 
   const a = document.createElement('a');
   a.href = downloadUrl;
