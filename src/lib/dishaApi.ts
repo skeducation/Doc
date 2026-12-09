@@ -341,20 +341,30 @@ export async function fetchBatches(): Promise<{ data: BatchItem[]; source: strin
   }
 
   const task = (async () => {
+    let requestError: unknown = null;
     try {
       const json = await gbProtectedFetch('/api/disha/batches');
-      if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
-        const result = { data: json.data, source: json.source || 'server' };
-        saveToBrowserVault(vaultKey, result);
-        return result;
+      if (json?.success && Array.isArray(json.data)) {
+        if (json.data.length > 0) {
+          const result = { data: json.data, source: json.source || 'server' };
+          saveToBrowserVault(vaultKey, result);
+          return result;
+        }
+        requestError = new Error('HIMDOC server returned an empty batch list.');
+      } else {
+        requestError = new Error(json?.error || 'HIMDOC batch response was invalid.');
       }
-    } catch {
-      // Fallback to browser vault if offline
+    } catch (error) {
+      requestError = error;
     }
 
     const cached = browserLastGoodVault.get(vaultKey);
-    if (cached) return cached;
-    return { data: [], source: 'empty' };
+    if (cached?.data?.length) return cached;
+    throw new Error(
+      requestError instanceof Error
+        ? requestError.message
+        : 'Batches could not be loaded. Please retry.'
+    );
   })();
 
   inFlightClientRequests.set(vaultKey, task);
