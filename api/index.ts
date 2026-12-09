@@ -1355,7 +1355,7 @@ app.post('/api/public/disha-record', async (req, res) => {
 // batch IDs stay aligned with the corresponding course folders and owner mapping.
 // Keep the supplied public catalog as a fallback only.
 app.get('/api/disha/batches', async (_req, res) => {
-  const normalizeBatches = (list: any[], source: string) => {
+  const normalizeBatches = (list: any[]) => {
     const seen = new Set<string>();
     return list
       .filter((b: any) => b && (b.id ?? b.course_id) != null)
@@ -1396,7 +1396,6 @@ app.get('/api/disha/batches', async (_req, res) => {
     const nativeList = Array.isArray(nativeJson?.data) ? nativeJson.data : [];
     const nativeBatches = normalizeBatches(
       nativeList.filter((b: any) => String(b?.type || 'COURSE').toUpperCase() === 'COURSE'),
-      'disha-native'
     );
     if (nativeBatches.length > 0) {
       res.json({
@@ -1423,7 +1422,7 @@ app.get('/api/disha/batches', async (_req, res) => {
       : Array.isArray(catalogJson?.data)
         ? catalogJson.data
         : [];
-    const batches = normalizeBatches(publicList, 'public-fallback');
+    const batches = normalizeBatches(publicList);
     if (catalogResponse.ok && catalogJson?.success !== false && batches.length > 0) {
       res.json({
         success: true,
