@@ -2056,6 +2056,8 @@ interface AppxTokenVaultEntry {
 }
 const appxTokenVault = new Map<string, AppxTokenVaultEntry>();
 const appxVaultByLectureId = new Map<string, { token: string; entry: AppxTokenVaultEntry }>();
+const scopedLectureKey = (courseId: string, lectureId: string) =>
+  courseId && lectureId ? `${resolveEffectiveCourseId(courseId)}:${lectureId}` : '';
 const APPX_TOKEN_VAULT_FILE = path.join('/tmp', 'gb_study_appx_tokens_v2.json');
 
 try {
@@ -2083,7 +2085,10 @@ try {
         };
         if (hydrated.hlsKey.length === 16 && hydrated.m3u8Text.includes('#EXTM3U')) {
           appxTokenVault.set(String(item.token), hydrated);
-          appxVaultByLectureId.set(String(lecId), { token: String(item.token), entry: hydrated });
+          // Ignore legacy unscoped entries: they can belong to a different batch.
+          if (String(lecId).includes(':')) {
+            appxVaultByLectureId.set(String(lecId), { token: String(item.token), entry: hydrated });
+          }
         }
       }
     }
@@ -2134,15 +2139,17 @@ function buildAppxQualityOptions(token: string, entry: AppxTokenVaultEntry): Arr
 
 async function warmAndExtractAppxToken(
   playerToken: string,
-  lectureId?: string
+  lectureId?: string,
+  courseId?: string
 ): Promise<AppxTokenVaultEntry | null> {
+  const scopedKey = scopedLectureKey(String(courseId || ''), String(lectureId || ''));
   const cleanToken = String(playerToken || '').trim();
   if (!cleanToken || cleanToken === '1234') return null;
 
   const existing = appxTokenVault.get(cleanToken);
   if (existing && existing.expiresAt > Date.now()) {
-    if (lectureId) {
-      appxVaultByLectureId.set(lectureId, { token: cleanToken, entry: existing });
+    if (scopedKey) {
+      appxVaultByLectureId.set(scopedKey, { token: cleanToken, entry: existing });
     }
     return existing;
   }
@@ -2291,8 +2298,8 @@ async function warmAndExtractAppxToken(
       expiresAt,
     };
     appxTokenVault.set(cleanToken, entry);
-    if (lectureId) {
-      appxVaultByLectureId.set(lectureId, { token: cleanToken, entry });
+    if (scopedKey) {
+      appxVaultByLectureId.set(scopedKey, { token: cleanToken, entry });
       saveAppxTokenVaultToDisk();
     }
     return entry;
@@ -2436,7 +2443,7 @@ app.get('/api/disha/video', async (req, res) => {
       }
 
       // Check if we already have a warmed 3-hour Appx HLS manifest + AES key for this exact lectureId
-      const cachedAppx = appxVaultByLectureId.get(lectureId);
+      const cachedAppx = appxVaultByLectureId.get(scopedLectureKey(effectiveCourseId, lectureId));
       if (cachedAppx && cachedAppx.entry.expiresAt > Date.now()) {
         extracted.streamUrl = `/api/disha/appx-hls/master.m3u8?token=${encodeURIComponent(cachedAppx.token)}`;
         const qList = buildAppxQualityOptions(cachedAppx.token, cachedAppx.entry);
@@ -2481,7 +2488,7 @@ app.get('/api/disha/video', async (req, res) => {
         Boolean(extracted.drmLicenseUrl && extracted.drmLicenseToken);
 
       if (rawPlayerToken && rawPlayerToken !== '1234' && !isDrmDash && !extracted.videoId) {
-        const warmed = await warmAndExtractAppxToken(rawPlayerToken, targetLectureId || lectureId);
+        const warmed = await warmAndExtractAppxToken(rawPlayerToken, targetLectureId || lectureId, effectiveCourseId);
         if (warmed) {
           extracted.streamUrl = `/api/disha/appx-hls/master.m3u8?token=${encodeURIComponent(rawPlayerToken)}`;
           const qList = buildAppxQualityOptions(rawPlayerToken, warmed);
@@ -2878,7 +2885,7 @@ app.post('/api/disha/resolve-raw', async (req, res) => {
       Boolean(extracted.drmLicenseUrl && extracted.drmLicenseToken);
 
     if (rawPlayerToken && rawPlayerToken !== '1234' && !isDrmDash && !extracted.videoId) {
-      const warmed = await warmAndExtractAppxToken(rawPlayerToken, lectureId);
+      const warmed = await warmAndExtractAppxToken(rawPlayerToken, lectureId, effectiveCourseId);
       if (warmed) {
         extracted.streamUrl = `/api/disha/appx-hls/master.m3u8?token=${encodeURIComponent(rawPlayerToken)}`;
         const qList = buildAppxQualityOptions(rawPlayerToken, warmed);
@@ -4232,7 +4239,7 @@ app.get('/api/disha/download-video', async (req, res) => {
       (lectureId && appxVaultByLectureId.get(lectureId)?.token) ||
       '';
     if (playerToken && playerToken !== '1234') {
-      const entry = await warmAndExtractAppxToken(playerToken, lectureId);
+      const entry = await warmAndExtractAppxToken(playerToken, lectureId, effectiveCourseId);
       if (entry) {
         const hlsKey = entry.hlsKey;
         const m3u8Text = entry.m3u8Text;
