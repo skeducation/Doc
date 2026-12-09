@@ -1410,7 +1410,7 @@ const PdfPageCanvas: React.FC<{ pdfDoc: any; pageNumber: number; zoom: number }>
       <canvas ref={canvasRef} className="block max-w-full h-auto" />
       <div className="w-full py-1 px-3 bg-gray-50 dark:bg-slate-900 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-[10px] font-semibold text-gray-500">
         <span>Page {pageNumber}</span>
-        <span>GB STUDY</span>
+        <span>HIMDOC</span>
       </div>
     </div>
   );
@@ -1534,7 +1534,7 @@ export const PdfViewerView: React.FC<PdfViewerModalProps> = ({
         </button>
 
         <div className="truncate text-xs sm:text-sm font-bold text-gray-900 dark:text-white max-w-[42%]">
-          {title || 'GB STUDY PDF Notes'}
+          {title || 'HIMDOC PDF Notes'}
           {numPages > 0 ? ` (${numPages} Pages)` : ''}
         </div>
 
@@ -1582,7 +1582,7 @@ export const PdfViewerView: React.FC<PdfViewerModalProps> = ({
             <Loader2 className="w-8 h-8 text-[#5a4bda] animate-spin mb-2" />
             <p className="text-sm font-semibold text-red-600">Loading PDF Notes...</p>
             <p className="text-xs text-gray-400 mt-1">
-              Powered by <span className="text-red-600 font-bold underline">GB STUDY</span>
+              Powered by <span className="text-red-600 font-bold underline">HIMDOC</span>
             </p>
           </div>
         ) : error ? (
