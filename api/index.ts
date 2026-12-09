@@ -3422,6 +3422,10 @@ app.all('/api/mp/*', async (req, res) => {
     if (ct) res.setHeader('Content-Type', ct);
     const cr = upstreamRes.headers.get('content-range');
     if (cr) res.setHeader('Content-Range', cr);
+    const acceptsRanges = upstreamRes.headers.get('accept-ranges');
+    res.setHeader('Accept-Ranges', acceptsRanges || 'bytes');
+    const upstreamLength = upstreamRes.headers.get('content-length');
+    if (upstreamLength) res.setHeader('Content-Length', upstreamLength);
 
     const ab = await upstreamRes.arrayBuffer();
     const buf = Buffer.from(ab);
