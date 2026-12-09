@@ -380,7 +380,7 @@ export async function fetchBatches(): Promise<{ data: BatchItem[]; source: strin
 }
 
 export async function fetchSubjects(batchId: string): Promise<{ data: SubjectItem[]; isFolderWise: boolean }> {
-  const vaultKey = `subjects:${batchId}`;
+  const vaultKey = `subjects:v2:${batchId}`;
   if (inFlightClientRequests.has(vaultKey)) {
     return inFlightClientRequests.get(vaultKey)!;
   }
@@ -415,7 +415,7 @@ export async function fetchChapters(
   subjectId: string,
   isFolder = false
 ): Promise<{ data: ChapterItem[]; isFolderWise: boolean }> {
-  const vaultKey = `chapters:${batchId}:${subjectId}:${isFolder}`;
+  const vaultKey = `chapters:v2:${batchId}:${subjectId}:${isFolder}`;
   if (inFlightClientRequests.has(vaultKey)) {
     return inFlightClientRequests.get(vaultKey)!;
   }
