@@ -1617,11 +1617,13 @@ app.get('/api/disha/lectures', async (req, res) => {
     const owner = await getBatchOwnerCreds(effectiveCourseId);
     const fetchFolderItems = async (parentId: string): Promise<any[]> => {
       try {
+        // Signed media links expire quickly; keep folder payloads briefly cached only.
         const j = await dishaFolderContents(
           effectiveCourseId,
           parentId,
           owner?.token,
-          owner?.userId
+          owner?.userId,
+          20000
         );
         return Array.isArray(j?.data) ? j.data : [];
       } catch {
