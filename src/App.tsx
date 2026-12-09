@@ -1041,9 +1041,9 @@ export function App() {
     domBrandTampered ||
     GB_IMMUTABLE_BRAND !== 'HIMDOC' ||
     GB_IMMUTABLE_TELEGRAM_URL !== 'https://t.me/HIMAPPS' ||
-    TELEGRAM_URL !== 'https://t.me/GBFreestudy' ||
-    LOGO_URL !== '/himapp-icon.webp' ||
-    FALLBACK_IMAGE !== '/himapp-icon.webp' ||
+    TELEGRAM_URL !== 'https://t.me/HIMAPPS' ||
+    LOGO_URL !== '/himapp-icon.webp?v=3' ||
+    FALLBACK_IMAGE !== '/favicon.ico' ||
     !isGbBrandAndHostIntact();
 
   if (isBrandTampered) {
