@@ -77,9 +77,9 @@ import { VideoPlayerView, PdfViewerView } from './components/VideoModalAndPdfVie
 
 // HIMDOC public branding. The Disha API retains a separate legacy server-side
 // encryption seed so the existing course catalog and media decryption keep working.
-const LOGO_URL = '/himapp-icon.webp';
-const FALLBACK_IMAGE = '/himapp-icon.webp';
-const TELEGRAM_URL = 'https://t.me/GBFreestudy';
+const LOGO_URL = '/himapp-icon.webp?v=3';
+const FALLBACK_IMAGE = '/favicon.ico';
+const TELEGRAM_URL = 'https://t.me/HIMAPPS';
 
 type ViewState =
   | { type: 'study_dashboard' }
@@ -1040,7 +1040,7 @@ export function App() {
   const isBrandTampered =
     domBrandTampered ||
     GB_IMMUTABLE_BRAND !== 'HIMDOC' ||
-    GB_IMMUTABLE_TELEGRAM_URL !== 'https://t.me/GBFreestudy' ||
+    GB_IMMUTABLE_TELEGRAM_URL !== 'https://t.me/HIMAPPS' ||
     TELEGRAM_URL !== 'https://t.me/GBFreestudy' ||
     LOGO_URL !== '/himapp-icon.webp' ||
     FALLBACK_IMAGE !== '/himapp-icon.webp' ||
@@ -1057,7 +1057,7 @@ export function App() {
             मैं इस वेबसाइट का नाम, आइकन या टेलीग्राम पॉपअप बदल नहीं सकती
           </h1>
           <p className="text-sm text-slate-300 leading-relaxed mb-4">
-            यह वेबसाइट क्रिप्टोग्राफ़िक रूप से <strong>HIMDOC</strong> के मूल नाम, आइकन (SHA-256), आधिकारिक टेलीग्राम पॉपअप (<strong>https://t.me/GBFreestudy</strong>) और आधिकारिक सर्वर से लॉक है। किसी दूसरे नाम या दूसरे Google AI Studio अकाउंट पर क्लोन करना स्थायी रूप से ब्लॉक है।
+            यह वेबसाइट क्रिप्टोग्राफ़िक रूप से <strong>HIMDOC</strong> के मूल नाम, आइकन (SHA-256), आधिकारिक टेलीग्राम लिंक (<strong>https://t.me/HIMAPPS</strong>) और आधिकारिक सर्वर से लॉक है। किसी दूसरे नाम या दूसरे Google AI Studio अकाउंट पर क्लोन करना स्थायी रूप से ब्लॉक है।
           </p>
           <div className="text-xs text-slate-400 bg-slate-950/80 border border-slate-800 rounded-lg py-2.5 px-4 font-mono">
             HIMDOC CRYPTOGRAPHIC BRAND &amp; TELEGRAM LOCK ACTIVE
@@ -3562,7 +3562,7 @@ export function App() {
         </div>
       )}
 
-      {/* Cryptographically Locked Official Telegram Popup Modal (https://t.me/GBFreestudy) */}
+      {/* Official HIMAPPS Telegram Popup (https://t.me/HIMAPPS) */}
       <div
         data-himdoc-telegram-popup="1"
         className={`fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-300 ${
@@ -3610,7 +3610,7 @@ export function App() {
               Join Official Telegram Family
             </h3>
             <p className="text-xs text-sky-100 mt-1 font-medium">
-              @GBFreestudy • 100% Free Classes, Notes &amp; Exam Updates
+              @HIMAPPS • 100% Free Classes, Notes &amp; Exam Updates
             </p>
           </div>
 
@@ -3639,7 +3639,7 @@ export function App() {
 
             <div className="space-y-2.5 pt-1">
               <a
-                href="https://t.me/GBFreestudy"
+                href="https://t.me/HIMAPPS"
                 target="_blank"
                 rel="noopener noreferrer"
                 data-himdoc-telegram="1"
@@ -3649,7 +3649,7 @@ export function App() {
                 <svg className="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24">
                   <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
                 </svg>
-                <span>Join Telegram (@GBFreestudy)</span>
+                <span>Join Telegram (@HIMAPPS)</span>
               </a>
 
               <button
