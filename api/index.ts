@@ -2668,98 +2668,7 @@ app.get('/api/disha/video', async (req, res) => {
       }
     }
 
-    // 3b. Cross-Batch Exact Sibling Resolver: ONLY matches the EXACT same lecture (exact same file_link, recording_schedule, or exact full Title including PART -X)
-    if (needsDetailFetch() && raw) {
-      const targetTitle = normalizeTitleExact(raw?.Title || raw?.title || '');
-      const rawFl = raw?.file_link ? decryptDishaField(raw.file_link) || String(raw.file_link).trim() : '';
-      const rawSched = String(raw?.recording_schedule || '').trim();
-      const siblingCandidates: any[] = [];
-      const seenSibIds = new Set<string>([String(lectureId)]);
-
-      for (const [, item] of resolvedItemByIdCache.entries()) {
-        if (!item || typeof item !== 'object' || !item.id) continue;
-        const sibId = String(item.id);
-        if (seenSibIds.has(sibId)) continue;
-        if (String(item.material_type || '').toUpperCase() === 'FOLDER') continue;
-
-        const itemTitle = normalizeTitleExact(item.Title || item.title || '');
-        const itemFl = item.file_link ? decryptDishaField(item.file_link) || String(item.file_link).trim() : '';
-        const itemSched = String(item.recording_schedule || '').trim();
-
-        const sameFileLink = Boolean(rawFl && itemFl && rawFl === itemFl);
-        const sameSchedule = Boolean(rawSched && itemSched && rawSched === itemSched);
-        const sameExactTitle = Boolean(targetTitle && targetTitle.length > 4 && itemTitle === targetTitle);
-
-        if (sameFileLink || sameSchedule || sameExactTitle) {
-          seenSibIds.add(sibId);
-          siblingCandidates.push(item);
-        }
-      }
-
-      for (const sib of siblingCandidates.slice(0, 3)) {
-        if (!needsDetailFetch()) break;
-        const sibId = String(sib.id);
-        const cachedSibAppx = appxVaultByLectureId.get(sibId);
-        if (cachedSibAppx && cachedSibAppx.entry.expiresAt > Date.now()) {
-          extracted.streamUrl = `/api/disha/appx-hls/master.m3u8?token=${encodeURIComponent(cachedSibAppx.token)}`;
-          const qList = buildAppxQualityOptions(cachedSibAppx.token, cachedSibAppx.entry);
-          if (qList.length > 0) extracted.qualities = qList;
-          extracted.embedUrl = '';
-          extracted.playerUrl = '';
-          break;
-        }
-
-        const okDirect = await applyDetailObject(sib, sibId);
-        if (okDirect && !needsDetailFetch()) break;
-
-        if (verifiedLiveHls.length === 0 && Array.isArray(sib.livestream_links)) {
-          verifiedLiveHls = await verifyLiveCloudfrontHls(extractLiveCloudfrontLinks(sib));
-          if (verifiedLiveHls.length > 0) {
-            extracted.hlsFallbackUrl = verifiedLiveHls[0].url;
-          }
-        }
-
-        const sibCourseId = resolveCompositeCourseId(
-          String(sib.course_id || ''),
-          resolveEffectiveCourseId(String(sib.course_id || ''))
-        );
-        const sibOwners = getCandidateCourseOwners(sibCourseId);
-        for (const sOwner of sibOwners.slice(0, 2)) {
-          if (!needsDetailFetch()) break;
-          const sCid = getCourseIdForOwner(sibCourseId, sOwner.ownerKey);
-          const detailPath = `/get/fetchVideoDetailsById?course_id=${encodeURIComponent(sCid)}&video_id=${encodeURIComponent(sibId)}&ytflag=0&folder_wise_course=1`;
-          const detailCacheKey = `${sOwner.userId}:${detailPath}`;
-          const blockedUntil = rateLimitedFetchVideoUsers.get(sOwner.userId) || 0;
-
-          relayCandidates.push({
-            relayUrl: `${DISHA_API}${detailPath}`,
-            relayMethod: 'GET',
-            relayHeaders: {
-              'Auth-Key': 'appxapi',
-              'Client-Service': 'Appx',
-              'source': 'website',
-              'User-ID': sOwner.userId,
-              'Authorization': sOwner.token,
-            },
-          });
-
-          if (blockedUntil > Date.now() && !dishaResponseCache.has(detailCacheKey)) {
-            continue;
-          }
-
-          try {
-            const detailJson = await dishaGet(detailPath, sOwner.token, sOwner.userId, 20 * 60 * 1000, false);
-            if (detailJson?.data && typeof detailJson.data === 'object') {
-              const ok = await applyDetailObject(detailJson.data, sibId);
-              if (ok) break;
-            }
-          } catch {
-            // try next sibling owner
-          }
-        }
-      }
-    }
-
+    // Do not substitute a similarly named lecture from another batch.
     // 4. If this exact lecture has a verified liveclasses.cloud-front.in HLS stream:
     //    - If DASH/Appx stream is unavailable, use the verified HLS stream as the primary stream!
     //    - If DASH stream IS available, also append verified HLS options so the player can seamlessly switch if Widevine DRM fails on a device!
@@ -4236,7 +4145,7 @@ app.get('/api/disha/download-video', async (req, res) => {
     // CASE A: Appx Encrypted HLS via video_player_token -> Reuse warmed vault entry & unscramble MPEG-TS to .mp4 via ffmpeg
     const playerToken =
       String(raw?.video_player_token || '').trim() ||
-      (lectureId && appxVaultByLectureId.get(lectureId)?.token) ||
+      (lectureId && appxVaultByLectureId.get(scopedLectureKey(effectiveCourseId, lectureId))?.token) ||
       '';
     if (playerToken && playerToken !== '1234') {
       const entry = await warmAndExtractAppxToken(playerToken, lectureId, effectiveCourseId);
