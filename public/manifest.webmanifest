@@ -9,7 +9,7 @@
   "theme_color": "#07111f",
   "icons": [
     {
-      "src": "/himapp-icon.webp",
+      "src": "/himapp-icon.webp?v=3",
       "sizes": "512x512",
       "type": "image/webp",
       "purpose": "any maskable"
