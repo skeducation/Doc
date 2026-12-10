@@ -1424,6 +1424,93 @@ app.post('/api/public/disha-record/logout', (req, res) => {
   res.json({ ok: true, success: true });
 });
 
+// Donated batches are public only when the donor explicitly confirms distribution rights.
+// The mounted Railway volume at /data keeps this catalogue across deployments.
+const DONATED_BATCHES_FILE = path.join(process.env.HIMDOC_DATA_DIR || '/data', 'donated-batches.json');
+type DonatedBatchRecord = {
+  id: string;
+  title: string;
+  description: string;
+  shareUrl: string;
+  donorName: string;
+  donorUserId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+function readDonatedBatches(): DonatedBatchRecord[] {
+  try {
+    if (!fs.existsSync(DONATED_BATCHES_FILE)) return [];
+    const value = JSON.parse(fs.readFileSync(DONATED_BATCHES_FILE, 'utf8'));
+    return Array.isArray(value) ? value.slice(0, 500) : [];
+  } catch {
+    return [];
+  }
+}
+function writeDonatedBatches(items: DonatedBatchRecord[]): void {
+  fs.mkdirSync(path.dirname(DONATED_BATCHES_FILE), { recursive: true });
+  const temp = DONATED_BATCHES_FILE + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(items, null, 2), { mode: 0o600 });
+  fs.renameSync(temp, DONATED_BATCHES_FILE);
+}
+app.get('/api/donated-batches', (_req, res) => {
+  const items = readDonatedBatches().map(({ donorUserId, ...item }) => item);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, batches: items });
+});
+app.post('/api/donated-batches', (req, res) => {
+  const creds = sanitizeCustomCreds(
+    String(req.body?.token || ''),
+    String(req.body?.userId || '')
+  );
+  if (!creds.userId || !creds.token) {
+    res.status(401).json({ ok: false, error: 'Please sign in with your own Disha account first.' });
+    return;
+  }
+  if (req.body?.rightsConfirmed !== true) {
+    res.status(400).json({ ok: false, error: 'Confirm that you own or have permission to share these materials.' });
+    return;
+  }
+  const title = String(req.body?.title || '').trim().slice(0, 100);
+  const description = String(req.body?.description || '').trim().slice(0, 500);
+  const donorName = String(req.body?.donorName || 'HIMDOC member').trim().slice(0, 60);
+  const rawUrl = String(req.body?.shareUrl || '').trim();
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(rawUrl);
+  } catch {
+    res.status(400).json({ ok: false, error: 'Enter a valid public HTTPS sharing link.' });
+    return;
+  }
+  if (
+    !title ||
+    parsedUrl.protocol !== 'https:' ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    parsedUrl.search ||
+    parsedUrl.hash ||
+    /dishaonlineclasses|classx\.co\.in|appx-play/i.test(parsedUrl.hostname)
+  ) {
+    res.status(400).json({ ok: false, error: 'Use a public HTTPS link you are authorized to share. Disha login or protected course links are not accepted.' });
+    return;
+  }
+  const items = readDonatedBatches();
+  const now = new Date().toISOString();
+  const record: DonatedBatchRecord = {
+    id: crypto.randomUUID(),
+    title,
+    description,
+    shareUrl: parsedUrl.toString(),
+    donorName: donorName || 'HIMDOC member',
+    donorUserId: creds.userId,
+    createdAt: now,
+    updatedAt: now,
+  };
+  items.unshift(record);
+  writeDonatedBatches(items.slice(0, 500));
+  res.status(201).json({ ok: true, batch: { id: record.id, title: record.title } });
+});
+
+
 // 3. HIMDOC batch catalog.
 // The supplied public HIMDOC-compatible catalog is the primary source.
 // Native Disha catalog is used only if the configured catalog is unavailable.
