@@ -245,10 +245,8 @@ export function App() {
   const [donatedBatches, setDonatedBatches] = useState<any[]>([]);
   const [donatedLoading, setDonatedLoading] = useState(false);
   const [donatedSubmitting, setDonatedSubmitting] = useState(false);
-  const [donationTitle, setDonationTitle] = useState('');
-  const [donationDescription, setDonationDescription] = useState('');
-  const [donationShareUrl, setDonationShareUrl] = useState('');
-  const [donationRightsConfirmed, setDonationRightsConfirmed] = useState(false);
+  const [donationSelectedBatchIds, setDonationSelectedBatchIds] = useState<string[]>([]);
+  const [donationRightsBatchIds, setDonationRightsBatchIds] = useState<string[]>([]);
   const [donationError, setDonationError] = useState('');
 
 
@@ -453,6 +451,15 @@ export function App() {
       setDonationError('Please sign in with your Disha account first.');
       return;
     }
+    const selected = batches.filter((batch) => donationSelectedBatchIds.includes(batch.id));
+    if (selected.length === 0) {
+      setDonationError('Select at least one batch to continue.');
+      return;
+    }
+    if (selected.some((batch) => !donationRightsBatchIds.includes(batch.id))) {
+      setDonationError('Confirm sharing permission separately for every selected batch.');
+      return;
+    }
     setDonatedSubmitting(true);
     setDonationError('');
     try {
@@ -460,22 +467,20 @@ export function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: dishaSession.userId,
-          token: dishaSession.token,
           donorName: dishaSession.name || dishaSession.mobile || 'HIMDOC member',
-          title: donationTitle,
-          description: donationDescription,
-          shareUrl: donationShareUrl,
-          rightsConfirmed: donationRightsConfirmed,
+          batches: selected.map((batch) => ({
+            sourceBatchId: batch.id,
+            title: batch.name,
+            description: batch.description || '',
+            rightsConfirmed: donationRightsBatchIds.includes(batch.id),
+          })),
         }),
       });
       const data = await response.json();
       if (!response.ok || !data?.ok) throw new Error(data?.error || 'Donation could not be submitted');
-      setDonationTitle('');
-      setDonationDescription('');
-      setDonationShareUrl('');
-      setDonationRightsConfirmed(false);
-      showToast('Batch added to the Donate Batch section');
+      setDonationSelectedBatchIds([]);
+      setDonationRightsBatchIds([]);
+      showToast('Selected batch details added to the community list');
       await loadDonatedBatches();
     } catch (error: any) {
       setDonationError(error?.message || 'Donation could not be submitted');
@@ -3402,36 +3407,62 @@ export function App() {
                   <div className="rounded-xl bg-emerald-600 p-3 text-white"><Share2 className="h-6 w-6" /></div>
                   <div>
                     <h1 className="text-2xl font-extrabold">Donate Batch</h1>
-                    <p className="text-sm text-slate-600 dark:text-slate-300">Share study resources you own or are authorized to distribute.</p>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">Choose batch listings you are explicitly allowed to share.</p>
                   </div>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  Only public HTTPS sharing links are accepted. Do not submit Disha login details, private subscription links, or material you do not have permission to share. The link remains under your chosen hosting provider, so update the files there to keep them current.
+                  This list comes from the general Disha catalogue; HIMDOC cannot independently verify which batches you purchased. Donations save batch names and descriptions only—not lessons, PDFs, videos, subscription access, or private links. Share a listing only if Disha permits public sharing of its details.
                 </p>
               </div>
 
               <form onSubmit={submitDonatedBatch} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-900">
-                <h2 className="text-lg font-bold">Donate your study material</h2>
-                <label className="block space-y-1 text-sm font-medium">
-                  Batch name
-                  <input required maxLength={100} value={donationTitle} onChange={(e) => setDonationTitle(e.target.value)} placeholder="e.g. Class 12 Physics Notes" className="w-full rounded-xl border border-slate-300 bg-transparent px-3 py-3 outline-none focus:border-emerald-500 dark:border-gray-600" />
-                </label>
-                <label className="block space-y-1 text-sm font-medium">
-                  Description (optional)
-                  <textarea maxLength={500} value={donationDescription} onChange={(e) => setDonationDescription(e.target.value)} placeholder="What is included in this batch?" rows={3} className="w-full resize-y rounded-xl border border-slate-300 bg-transparent px-3 py-3 outline-none focus:border-emerald-500 dark:border-gray-600" />
-                </label>
-                <label className="block space-y-1 text-sm font-medium">
-                  Public sharing link
-                  <input required type="url" value={donationShareUrl} onChange={(e) => setDonationShareUrl(e.target.value)} placeholder="https://..." className="w-full rounded-xl border border-slate-300 bg-transparent px-3 py-3 outline-none focus:border-emerald-500 dark:border-gray-600" />
-                </label>
-                <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-gray-700">
-                  <input type="checkbox" checked={donationRightsConfirmed} onChange={(e) => setDonationRightsConfirmed(e.target.checked)} required className="mt-1 h-4 w-4 accent-emerald-600" />
-                  <span>I own these materials or have explicit permission to share them publicly, and this link does not expose anyone's account, password, subscription, or private access token.</span>
-                </label>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-lg font-bold">Select batches</h2>
+                  <span className="text-xs text-slate-500">{donationSelectedBatchIds.length} selected</span>
+                </div>
+                {loadingBatches ? (
+                  <div className="py-6 text-center text-sm text-slate-500"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Loading catalogue…</div>
+                ) : batches.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500 dark:border-gray-700">No catalogue batches are available right now.</p>
+                ) : (
+                  <div className="max-h-[440px] space-y-3 overflow-y-auto pr-1">
+                    {batches.map((batch) => {
+                      const selected = donationSelectedBatchIds.includes(batch.id);
+                      const permitted = donationRightsBatchIds.includes(batch.id);
+                      return (
+                        <div key={batch.id} className="rounded-xl border border-slate-200 p-3 dark:border-gray-700">
+                          <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold">
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={(e) => {
+                                setDonationSelectedBatchIds((prev) => e.target.checked ? [...prev, batch.id] : prev.filter((id) => id !== batch.id));
+                                if (!e.target.checked) setDonationRightsBatchIds((prev) => prev.filter((id) => id !== batch.id));
+                              }}
+                              className="mt-1 h-4 w-4 accent-emerald-600"
+                            />
+                            <span>{batch.name || 'Untitled batch'} <span className="ml-1 text-xs font-normal text-slate-400">· User-selected, not purchase-verified</span></span>
+                          </label>
+                          {selected && (
+                            <label className="mt-3 ml-7 flex cursor-pointer items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
+                              <input
+                                type="checkbox"
+                                checked={permitted}
+                                onChange={(e) => setDonationRightsBatchIds((prev) => e.target.checked ? [...prev, batch.id] : prev.filter((id) => id !== batch.id))}
+                                className="mt-0.5 h-4 w-4 accent-emerald-600"
+                              />
+                              <span>I have explicit permission to share this batch's public listing details.</span>
+                            </label>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 {donationError && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-300">{donationError}</p>}
-                <button type="submit" disabled={donatedSubmitting || !donationRightsConfirmed} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="submit" disabled={donatedSubmitting || donationSelectedBatchIds.length === 0 || donationSelectedBatchIds.some((id) => !donationRightsBatchIds.includes(id))} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
                   {donatedSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-                  {donatedSubmitting ? 'Submitting…' : 'Donate Batch'}
+                  {donatedSubmitting ? 'Submitting…' : 'Donate selected batch details'}
                 </button>
               </form>
 
@@ -3451,7 +3482,8 @@ export function App() {
                         <h3 className="font-bold">{item.title}</h3>
                         {item.description && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">{item.description}</p>}
                         <p className="mt-3 text-xs text-slate-400">Shared by {item.donorName || 'HIMDOC member'} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ''}</p>
-                        <a href={item.shareUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Open shared batch <ExternalLink className="h-4 w-4" /></a>
+                        {item.shareUrl && <a href={item.shareUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Open shared resource <ExternalLink className="h-4 w-4" /></a>}
+                        {!item.shareUrl && <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">Community batch listing · no course content shared</p>}
                       </article>
                     ))}
                   </div>
