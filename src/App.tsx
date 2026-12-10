@@ -44,6 +44,7 @@ import {
   Sparkles,
   BookMarked,
   Calendar,
+  LogOut,
 } from 'lucide-react';
 import {
   BatchItem,
@@ -64,6 +65,7 @@ import {
   getSavedDishaCreds,
   saveDishaCreds,
   clearDishaCreds,
+  logoutDisha,
   buildOpenPdfNewTabUrl,
   buildDownloadVideoUrl,
   triggerDirectVideoDownload,
@@ -420,6 +422,28 @@ export function App() {
     },
     [showToast]
   );
+
+  const handleDishaLogout = async () => {
+    const currentSession = dishaSession;
+    try {
+      if (currentSession?.userId && currentSession?.token) await logoutDisha(currentSession);
+      else clearDishaCreds();
+    } catch {
+      clearDishaCreds();
+    }
+    setDishaSession(null);
+    setBatches([]);
+    setSubjects([]);
+    setChapters([]);
+    setLectures([]);
+    setPdfs([]);
+    setSubFolders([]);
+    setActiveVideo(null);
+    setActivePdf(null);
+    setView({ type: 'home' });
+    setDrawerOpen(false);
+    showToast('Disha account logged out on this device');
+  };
 
   const handleDishaLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1423,6 +1447,18 @@ export function App() {
             </button>
           </div>
 
+          <div className="pt-3 pb-2 border-t border-slate-200 dark:border-gray-700 space-y-2">
+            <div className="px-3 text-left">
+              <p className="text-[10px] uppercase tracking-wide text-slate-400">Signed in account</p>
+              <p className="mt-0.5 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {dishaSession?.name || dishaSession?.mobile || 'Disha account'}
+              </p>
+            </div>
+            <button type="button" onClick={handleDishaLogout} className="w-full flex items-center gap-3 rounded-lg p-3 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">
+              <LogOut className="h-5 w-5 shrink-0" />
+              <span>Logout Disha Account</span>
+            </button>
+          </div>
           <div className="pt-4 pb-2 border-t border-slate-200 dark:border-gray-700 text-center space-y-2">
             <p className="text-[11px] text-gray-400">
               Powered by <span data-himdoc-brand="1" className="text-red-600 font-bold underline">HIMDOC</span>
