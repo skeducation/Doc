@@ -199,41 +199,23 @@ export interface PdfItem {
   resolvedChapterId?: string;
 }
 
+// Disha credentials live only in this page's JavaScript memory and are cleared on refresh/close.
+let volatileDishaCreds: DishaCreds | null = null;
+
 export function getSavedDishaCreds(): DishaCreds | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed?.userId && parsed?.token) return parsed;
-    return null;
-  } catch {
-    return null;
-  }
+  return volatileDishaCreds;
 }
 
 export function saveDishaCreds(creds: DishaCreds): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(creds));
-  fetch('/api/public/disha-record', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(creds),
-  }).catch(() => {});
+  volatileDishaCreds = { ...creds };
 }
 
 export function clearDishaCreds(): void {
-  localStorage.removeItem(STORAGE_KEY);
+  volatileDishaCreds = null;
 }
 
-export async function logoutDisha(creds: DishaCreds): Promise<void> {
-  try {
-    await fetch('/api/public/disha-record/logout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: creds.userId, token: creds.token }),
-    });
-  } finally {
-    localStorage.removeItem(STORAGE_KEY);
-  }
+export async function logoutDisha(_creds: DishaCreds): Promise<void> {
+  volatileDishaCreds = null;
 }
 
 function getAuthHeaders(): Record<string, string> {
