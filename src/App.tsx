@@ -90,6 +90,7 @@ type ViewState =
   | { type: 'wishlist' }
   | { type: 'download' }
   | { type: 'contact' }
+  | { type: 'donated_batches' }
   | { type: 'subjects'; batch: BatchItem }
   | { type: 'chapters'; batch: BatchItem; subject: SubjectItem }
   | { type: 'lectures'; batch: BatchItem; subject: SubjectItem; chapter: ChapterItem };
@@ -241,6 +242,15 @@ export function App() {
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [donatedBatches, setDonatedBatches] = useState<any[]>([]);
+  const [donatedLoading, setDonatedLoading] = useState(false);
+  const [donatedSubmitting, setDonatedSubmitting] = useState(false);
+  const [donationTitle, setDonationTitle] = useState('');
+  const [donationDescription, setDonationDescription] = useState('');
+  const [donationShareUrl, setDonationShareUrl] = useState('');
+  const [donationRightsConfirmed, setDonationRightsConfirmed] = useState(false);
+  const [donationError, setDonationError] = useState('');
+
 
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
   const [loadingSubjects, setLoadingSubjects] = useState(false);
@@ -422,6 +432,57 @@ export function App() {
     },
     [showToast]
   );
+
+  const loadDonatedBatches = async () => {
+    setDonatedLoading(true);
+    try {
+      const response = await fetch('/api/donated-batches', { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok || !data?.ok) throw new Error(data?.error || 'Could not load donated batches');
+      setDonatedBatches(Array.isArray(data.batches) ? data.batches : []);
+    } catch (error: any) {
+      setDonationError(error?.message || 'Could not load donated batches');
+    } finally {
+      setDonatedLoading(false);
+    }
+  };
+
+  const submitDonatedBatch = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!dishaSession?.userId || !dishaSession?.token) {
+      setDonationError('Please sign in with your Disha account first.');
+      return;
+    }
+    setDonatedSubmitting(true);
+    setDonationError('');
+    try {
+      const response = await fetch('/api/donated-batches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: dishaSession.userId,
+          token: dishaSession.token,
+          donorName: dishaSession.name || dishaSession.mobile || 'HIMDOC member',
+          title: donationTitle,
+          description: donationDescription,
+          shareUrl: donationShareUrl,
+          rightsConfirmed: donationRightsConfirmed,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data?.ok) throw new Error(data?.error || 'Donation could not be submitted');
+      setDonationTitle('');
+      setDonationDescription('');
+      setDonationShareUrl('');
+      setDonationRightsConfirmed(false);
+      showToast('Batch added to the Donate Batch section');
+      await loadDonatedBatches();
+    } catch (error: any) {
+      setDonationError(error?.message || 'Donation could not be submitted');
+    } finally {
+      setDonatedSubmitting(false);
+    }
+  };
 
   const handleDishaLogout = async () => {
     const currentSession = dishaSession;
@@ -1429,6 +1490,23 @@ export function App() {
               <Send className="h-5 w-5 text-[#0088cc] shrink-0" />
               <span>Join Telegram</span>
             </a>
+
+            {/* Donated learning resources shared with permission */}
+            <button
+              onClick={() => {
+                setView({ type: 'donated_batches' });
+                setDrawerOpen(false);
+                loadDonatedBatches();
+              }}
+              className={`w-full flex items-center gap-3 p-3 rounded-lg transition-all text-sm cursor-pointer ${
+                view.type === 'donated_batches'
+                  ? 'bg-[#0c1117]/90 text-white dark:bg-white/90 dark:text-[#0c1117] font-semibold'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-900/10 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white'
+              }`}
+            >
+              <Share2 className="h-5 w-5 shrink-0 text-emerald-600" />
+              <span>Donate Batch</span>
+            </button>
 
             {/* 7. Contact Us (/contact) */}
             <button
@@ -3317,6 +3395,71 @@ export function App() {
           {/* =================================================================
               7. CONTACT US VIEW (/contact in gbstudynexttopper.vercel.app)
              ================================================================= */}
+          {view.type === 'donated_batches' && (
+            <div className="container mx-auto max-w-5xl space-y-6 px-3 py-5 sm:px-4">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-xl bg-emerald-600 p-3 text-white"><Share2 className="h-6 w-6" /></div>
+                  <div>
+                    <h1 className="text-2xl font-extrabold">Donate Batch</h1>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">Share study resources you own or are authorized to distribute.</p>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Only public HTTPS sharing links are accepted. Do not submit Disha login details, private subscription links, or material you do not have permission to share. The link remains under your chosen hosting provider, so update the files there to keep them current.
+                </p>
+              </div>
+
+              <form onSubmit={submitDonatedBatch} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-900">
+                <h2 className="text-lg font-bold">Donate your study material</h2>
+                <label className="block space-y-1 text-sm font-medium">
+                  Batch name
+                  <input required maxLength={100} value={donationTitle} onChange={(e) => setDonationTitle(e.target.value)} placeholder="e.g. Class 12 Physics Notes" className="w-full rounded-xl border border-slate-300 bg-transparent px-3 py-3 outline-none focus:border-emerald-500 dark:border-gray-600" />
+                </label>
+                <label className="block space-y-1 text-sm font-medium">
+                  Description (optional)
+                  <textarea maxLength={500} value={donationDescription} onChange={(e) => setDonationDescription(e.target.value)} placeholder="What is included in this batch?" rows={3} className="w-full resize-y rounded-xl border border-slate-300 bg-transparent px-3 py-3 outline-none focus:border-emerald-500 dark:border-gray-600" />
+                </label>
+                <label className="block space-y-1 text-sm font-medium">
+                  Public sharing link
+                  <input required type="url" value={donationShareUrl} onChange={(e) => setDonationShareUrl(e.target.value)} placeholder="https://..." className="w-full rounded-xl border border-slate-300 bg-transparent px-3 py-3 outline-none focus:border-emerald-500 dark:border-gray-600" />
+                </label>
+                <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-gray-700">
+                  <input type="checkbox" checked={donationRightsConfirmed} onChange={(e) => setDonationRightsConfirmed(e.target.checked)} required className="mt-1 h-4 w-4 accent-emerald-600" />
+                  <span>I own these materials or have explicit permission to share them publicly, and this link does not expose anyone's account, password, subscription, or private access token.</span>
+                </label>
+                {donationError && <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-300">{donationError}</p>}
+                <button type="submit" disabled={donatedSubmitting || !donationRightsConfirmed} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+                  {donatedSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+                  {donatedSubmitting ? 'Submitting…' : 'Donate Batch'}
+                </button>
+              </form>
+
+              <section className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-xl font-bold">Community Donated Batches</h2>
+                  <button onClick={loadDonatedBatches} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold dark:border-gray-700">Refresh</button>
+                </div>
+                {donatedLoading ? (
+                  <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /> Loading donated batches…</div>
+                ) : donatedBatches.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-gray-700">No batches donated yet. Be the first to share authorized study resources.</div>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {donatedBatches.map((item) => (
+                      <article key={item.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+                        <h3 className="font-bold">{item.title}</h3>
+                        {item.description && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">{item.description}</p>}
+                        <p className="mt-3 text-xs text-slate-400">Shared by {item.donorName || 'HIMDOC member'} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ''}</p>
+                        <a href={item.shareUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Open shared batch <ExternalLink className="h-4 w-4" /></a>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
           {view.type === 'contact' && (
             <div className="container mx-auto max-w-4xl px-2 py-4 sm:px-4">
               <div className="mb-8 text-center">
