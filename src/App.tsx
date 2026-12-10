@@ -233,6 +233,12 @@ export function App() {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [loadingBatches, setLoadingBatches] = useState(true);
   const [visibleBatchCount, setVisibleBatchCount] = useState(15);
+  const [dishaSession, setDishaSession] = useState(() => getSavedDishaCreds());
+  const [loginMobile, setLoginMobile] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
   const [loadingSubjects, setLoadingSubjects] = useState(false);
@@ -415,13 +421,35 @@ export function App() {
     [showToast]
   );
 
+  const handleDishaLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (loginBusy) return;
+    setLoginBusy(true);
+    setLoginError('');
+    try {
+      const session = await loginDishaDirect(loginMobile.trim(), loginPassword);
+      setDishaSession(session);
+      setLoginPassword('');
+      showToast(`Welcome${session.name ? `, ${session.name}` : ''}`);
+    } catch (error: any) {
+      setLoginError(error?.message || 'Disha login failed. Please check your details and try again.');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
   useEffect(() => {
+    if (!dishaSession?.token || !dishaSession?.userId) {
+      setLoadingBatches(false);
+      setBatches([]);
+      return;
+    }
     loadBatches(false);
     const interval = setInterval(() => {
       loadBatches(true);
     }, 45000);
     return () => clearInterval(interval);
-  }, [loadBatches]);
+  }, [loadBatches, dishaSession?.token, dishaSession?.userId]);
 
   // Persist wishlist
   useEffect(() => {
@@ -1011,6 +1039,41 @@ export function App() {
           <div className="text-xs text-slate-400 bg-slate-950/80 border border-slate-800 rounded-lg py-2.5 px-4 font-mono">
             HIMDOC CRYPTOGRAPHIC BRAND &amp; TELEGRAM LOCK ACTIVE
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Disha account sign-in is required before requesting protected course content.
+  if (!dishaSession?.token || !dishaSession?.userId) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900/95 p-6 sm:p-8 shadow-2xl">
+          <div className="flex items-center gap-3 mb-6">
+            <img src={LOGO_URL} alt="HIMDOC" className="h-12 w-12 rounded-2xl object-cover" />
+            <div>
+              <h1 className="text-xl font-extrabold tracking-wide">HIMDOC</h1>
+              <p className="text-xs text-slate-400">Disha Online Classes Login</p>
+            </div>
+          </div>
+          <h2 className="text-xl font-bold">Sign in to Disha Classes</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-400">Use your registered Disha mobile number or email and password. Your password is sent only to the secure login endpoint and is not saved by HIMDOC.</p>
+          {loginError && <div role="alert" className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-sm text-red-300">{loginError}</div>}
+          <form onSubmit={handleDishaLogin} className="mt-5 space-y-4">
+            <label className="block text-sm font-medium text-slate-300">Mobile number or email
+              <input autoComplete="username" inputMode="email" required value={loginMobile} onChange={(e) => setLoginMobile(e.target.value)} placeholder="Registered mobile or email" className="mt-1.5 w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-indigo-400" />
+            </label>
+            <label className="block text-sm font-medium text-slate-300">Password
+              <div className="relative mt-1.5">
+                <input autoComplete="current-password" required type={showLoginPassword ? 'text' : 'password'} value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Disha account password" className="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-3 pr-16 text-sm text-white outline-none focus:border-indigo-400" />
+                <button type="button" onClick={() => setShowLoginPassword((v) => !v)} className="absolute inset-y-0 right-3 text-xs font-semibold text-indigo-300">{showLoginPassword ? 'Hide' : 'Show'}</button>
+              </div>
+            </label>
+            <button type="submit" disabled={loginBusy || !loginMobile.trim() || !loginPassword} className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60">
+              {loginBusy ? <><Loader2 className="h-4 w-4 animate-spin" /> Verifying account…</> : 'Continue to HIMDOC'}
+            </button>
+          </form>
+          <p className="mt-5 text-center text-[11px] text-slate-500">Sign in with your own Disha account. Batch access remains subject to your Disha subscription.</p>
         </div>
       </div>
     );
