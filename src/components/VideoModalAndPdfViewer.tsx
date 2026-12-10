@@ -21,7 +21,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { QualityOption, decryptXor28PdfBytes, fetchVideoDetails } from '../lib/dishaApi';
+import { QualityOption, fetchVideoDetails } from '../lib/dishaApi';
 import { saveOfflineDownload } from '../lib/storage';
 
 interface VideoPlayerViewProps {
@@ -1448,10 +1448,9 @@ export const PdfViewerView: React.FC<PdfViewerModalProps> = ({
           throw new Error(`Failed to fetch PDF (${res.status})`);
         }
         const buf = await res.arrayBuffer();
-        let bytes: Uint8Array = new Uint8Array(buf);
-        if (pdfKey) {
-          bytes = decryptXor28PdfBytes(bytes, pdfKey);
-        }
+        // /api/disha/pdf-file decrypts XOR-28 server-side when the key is supplied.
+        // Decrypting here as well corrupts the PDF with a second XOR pass.
+        const bytes: Uint8Array = new Uint8Array(buf);
         const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
         createdUrl = URL.createObjectURL(blob);
         if (!active) return;
