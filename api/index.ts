@@ -1403,6 +1403,27 @@ app.post('/api/public/disha-record', async (req, res) => {
   }
 });
 
+// 2c. Clear the server-side remembered session only when the caller proves ownership.
+app.post('/api/public/disha-record/logout', (req, res) => {
+  const userId = String(req.body?.userId || '').trim();
+  const token = String(req.body?.token || '').trim();
+  if (
+    savedOwnerSession &&
+    userId &&
+    token &&
+    savedOwnerSession.userId === userId &&
+    savedOwnerSession.token === token
+  ) {
+    savedOwnerSession = null;
+    try {
+      if (fs.existsSync(SESSION_FILE)) fs.unlinkSync(SESSION_FILE);
+    } catch {
+      // The in-memory session is still cleared.
+    }
+  }
+  res.json({ ok: true, success: true });
+});
+
 // 3. HIMDOC batch catalog.
 // The supplied public HIMDOC-compatible catalog is the primary source.
 // Native Disha catalog is used only if the configured catalog is unavailable.
