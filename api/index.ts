@@ -332,7 +332,11 @@ function getCandidateCourseOwners(batchId: string): Array<{ userId: string; toke
   return [...available, ...rateLimited];
 }
 
-async function getBatchOwnerCreds(batchId: string): Promise<{ userId: string; token: string; ownerKey?: string } | null> {
+async function getBatchOwnerCreds(batchId: string, request?: any): Promise<{ userId: string; token: string; ownerKey?: string } | null> {
+  if (request?.headers) {
+    const session = sanitizeCustomCreds(String(request.headers['x-disha-token'] || ''), String(request.headers['x-disha-userid'] || ''));
+    if (session.token && session.userId) return { token: session.token, userId: session.userId, ownerKey: 'signed-in-user' };
+  }
   const candidates = getCandidateCourseOwners(batchId);
   return candidates[0] || (DEFAULT_OWNER_POOL['87'] ? { ...DEFAULT_OWNER_POOL['87'], ownerKey: '87' } : null);
 }
@@ -678,12 +682,14 @@ async function dishaFolderContents(
   parentId: string,
   token?: string,
   userId?: string,
-  ttlMs = 300000
+  ttlMs = 300000,
+  request?: any
 ): Promise<any> {
   const effCourseId = resolveEffectiveCourseId(courseId);
   // Map Batch 86's empty placeholder notes folder (158519) to Batch 62's populated Crash Course Subjectwise Notes folder (167416)
   const effParentId = effCourseId === '62' && String(parentId) === '158519' ? '167416' : String(parentId);
-  const owner = !token || !userId ? await getBatchOwnerCreds(effCourseId) : null;
+  const requestCreds = request?.headers ? sanitizeCustomCreds(String(request.headers['x-disha-token'] || ''), String(request.headers['x-disha-userid'] || '')) : {};
+  const owner = !token || !userId ? (requestCreds.token && requestCreds.userId ? requestCreds : await getBatchOwnerCreds(effCourseId)) : null;
   const effToken = token || owner?.token;
   const effUserId = userId || owner?.userId;
 
@@ -1511,8 +1517,8 @@ app.get('/api/disha/subjects', async (req, res) => {
     if (sibling) {
       try {
         const [ccJson, rootHostJson] = await Promise.all([
-          dishaFolderContents(sibling.hostCourseId, sibling.crashFolderId),
-          dishaFolderContents(sibling.hostCourseId, '-1', undefined, undefined, 1800000),
+          dishaFolderContents(sibling.hostCourseId, sibling.crashFolderId, undefined, undefined, 300000, req),
+          dishaFolderContents(sibling.hostCourseId, '-1', undefined, undefined, 1800000, req),
         ]);
         const ccFolders = (Array.isArray(ccJson?.data) ? ccJson.data : []).filter(
           (x: any) => String(x.material_type || '').toUpperCase() === 'FOLDER'
@@ -1523,7 +1529,8 @@ app.get('/api/disha/subjects', async (req, res) => {
         if (hostRootFolders.length === 1) {
           const innerHost = await dishaFolderContents(
             sibling.hostCourseId,
-            String(hostRootFolders[0].id)
+            String(hostRootFolders[0].id),
+            undefined, undefined, 300000, req
           );
           hostRootFolders = (Array.isArray(innerHost?.data) ? innerHost.data : []).filter(
             (x: any) => String(x.material_type || '').toUpperCase() === 'FOLDER'
@@ -1553,20 +1560,20 @@ app.get('/api/disha/subjects', async (req, res) => {
     const knownHomeId = rootHomeFolderCache.get(batchId);
 
     if (knownHomeId) {
-      const innerJson = await dishaFolderContents(batchId, knownHomeId);
+      const innerJson = await dishaFolderContents(batchId, knownHomeId, undefined, undefined, 300000, req);
       const innerItems = Array.isArray(innerJson?.data) ? innerJson.data : [];
       folders = innerItems.filter((x: any) => String(x.material_type || '').toUpperCase() === 'FOLDER');
     }
 
     if (folders.length === 0) {
-      const rootJson = await dishaFolderContents(batchId, '-1', undefined, undefined, 1800000);
+      const rootJson = await dishaFolderContents(batchId, '-1', undefined, undefined, 1800000, req);
       const items = Array.isArray(rootJson?.data) ? rootJson.data : [];
       folders = items.filter((x: any) => String(x.material_type || '').toUpperCase() === 'FOLDER');
 
       if (folders.length === 1 && items.length === 1) {
         const homeFolderId = String(folders[0].id);
         rootHomeFolderCache.set(batchId, homeFolderId);
-        const innerJson = await dishaFolderContents(batchId, homeFolderId);
+        const innerJson = await dishaFolderContents(batchId, homeFolderId, undefined, undefined, 300000, req);
         const innerItems = Array.isArray(innerJson?.data) ? innerJson.data : [];
         const innerFolders = innerItems.filter((x: any) => String(x.material_type || '').toUpperCase() === 'FOLDER');
         if (innerFolders.length > 0) {
@@ -1600,7 +1607,7 @@ app.get('/api/disha/chapters', async (req, res) => {
     }
 
     const effectiveCourseId = resolveEffectiveCourseId(batchId);
-    const json = await dishaFolderContents(effectiveCourseId, subjectId);
+    const json = await dishaFolderContents(effectiveCourseId, subjectId, undefined, undefined, 300000, req);
     const items = Array.isArray(json?.data) ? json.data : [];
     const folders = items.filter((x: any) => String(x.material_type || '').toUpperCase() === 'FOLDER');
     const directMedia = items.filter((x: any) => String(x.material_type || '').toUpperCase() !== 'FOLDER');
@@ -1645,7 +1652,7 @@ app.get('/api/disha/lectures', async (req, res) => {
     }
 
     const effectiveCourseId = resolveEffectiveCourseId(batchId);
-    const owner = await getBatchOwnerCreds(effectiveCourseId);
+    const owner = await getBatchOwnerCreds(effectiveCourseId, req);
     const fetchFolderItems = async (parentId: string): Promise<any[]> => {
       try {
         // Signed media links expire quickly; keep folder payloads briefly cached only.
@@ -2435,7 +2442,7 @@ app.get('/api/disha/video', async (req, res) => {
       req.headers['x-disha-userid'] as string
     );
 
-    let owner = await getBatchOwnerCreds(rawBatchId || effectiveCourseId);
+    let owner = await getBatchOwnerCreds(rawBatchId || effectiveCourseId, req);
     let primaryToken = owner?.token || custom.token;
     let primaryUserId = owner?.userId || custom.userId;
 
@@ -2469,7 +2476,7 @@ app.get('/api/disha/video', async (req, res) => {
           const itemCid = resolveEffectiveCourseId(String(folderItem.course_id));
           if (itemCid && itemCid !== effectiveCourseId) {
             effectiveCourseId = itemCid;
-            owner = await getBatchOwnerCreds(effectiveCourseId);
+            owner = await getBatchOwnerCreds(effectiveCourseId, req);
             primaryToken = owner?.token || custom.token;
             primaryUserId = owner?.userId || custom.userId;
           }
@@ -2803,7 +2810,7 @@ app.post('/api/disha/resolve-raw', async (req, res) => {
       return;
     }
 
-    const owner = await getBatchOwnerCreds(rawBatchId || effectiveCourseId);
+    const owner = await getBatchOwnerCreds(rawBatchId || effectiveCourseId, req);
     const fetchCourseId = resolveCompositeCourseId(
       String(raw?.course_id || rawBatchId),
       effectiveCourseId
@@ -3062,8 +3069,8 @@ const resolveDishaPdfInfo = async (
   const effectiveCourseId = resolveEffectiveCourseId(batchId);
   const custom = sanitizeCustomCreds(headerToken, headerUserId);
   const owner = await getBatchOwnerCreds(batchId || effectiveCourseId);
-  const token = owner?.token || custom.token;
-  const userId = owner?.userId || custom.userId;
+  const token = custom.token || owner?.token;
+  const userId = custom.userId || owner?.userId;
 
   let raw: any = null;
   let pdfInfo = { pdfUrl: '', pdfKey: '', isEncrypted: false };
@@ -3654,7 +3661,7 @@ app.get('/api/disha/live', async (req, res) => {
     // 1. Check active live & upcoming classes across target batches
     await Promise.all(
       targetCourseIds.map(async (cid) => {
-        const owner = await getBatchOwnerCreds(cid);
+        const owner = await getBatchOwnerCreds(cid, req);
         try {
           const liveJson = await dishaGet(
             `/get/course_contents_by_live_status?course_id=${encodeURIComponent(cid)}&start=-1&live_status=1,2`,
@@ -3693,7 +3700,7 @@ app.get('/api/disha/live', async (req, res) => {
 
     for (const cid of recentTargetIds) {
       try {
-        const owner = await getBatchOwnerCreds(cid);
+        const owner = await getBatchOwnerCreds(cid, req);
         const homeId = rootHomeFolderCache.get(cid) || '-1';
         const rootJson = await dishaFolderContents(cid, homeId, owner?.token, owner?.userId, 120000);
         let topFolders = (Array.isArray(rootJson?.data) ? rootJson.data : []).filter(
@@ -4106,7 +4113,7 @@ app.get('/api/disha/download-video', async (req, res) => {
       .replace(/\s+/g, '_')
       .slice(0, 90) || 'HIMDOC-Lecture'}.mp4`;
 
-    const owner = await getBatchOwnerCreds(effectiveCourseId);
+    const owner = await getBatchOwnerCreds(effectiveCourseId, req);
     let raw: any = lectureId
       ? resolvedItemByIdCache.get(`${effectiveCourseId}:${lectureId}`) || null
       : null;
