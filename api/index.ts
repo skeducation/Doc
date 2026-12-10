@@ -2002,10 +2002,8 @@ async function findItemInChapterOrSubfolders(
   if (!lectureId) return null;
   ensureVaultItemsIndexed();
   const cachedById = resolvedItemByIdCache.get(`${courseId}:${lectureId}`);
-  if (cachedById && (cachedById.file_link || cachedById.recording_schedule || cachedById.video_player_token || cachedById.pdf_link)) {
-    return cachedById;
-  }
-
+  // Signed CDN URLs and player tokens expire. Prefer a fresh authenticated folder response;
+  // the in-memory item is only a fallback when no chapter can be refreshed.
   if (!chapterId) return cachedById || null;
   try {
     const folderJson = await dishaFolderContents(
@@ -2022,7 +2020,7 @@ async function findItemInChapterOrSubfolders(
       }
     }
     const direct = items.find((x: any) => String(x.id) === lectureId);
-    if (direct) return resolvedItemByIdCache.get(`${courseId}:${lectureId}`) || direct;
+    if (direct) { setResolvedLectureCacheItem(`${courseId}:${lectureId}`, direct); return direct; }
 
     const subFolders = items
       .filter((x: any) => String(x.material_type || '').toUpperCase() === 'FOLDER')
@@ -2045,7 +2043,7 @@ async function findItemInChapterOrSubfolders(
         }
       }
       const found = subItems.find((x: any) => String(x.id) === lectureId);
-      if (found) return resolvedItemByIdCache.get(`${courseId}:${lectureId}`) || found;
+      if (found) { setResolvedLectureCacheItem(`${courseId}:${lectureId}`, found); return found; }
     }
 
     const level3Folders: any[] = [];
@@ -2065,7 +2063,7 @@ async function findItemInChapterOrSubfolders(
         }
       }
       const found2 = lfItems.find((x: any) => String(x.id) === lectureId);
-      if (found2) return resolvedItemByIdCache.get(`${courseId}:${lectureId}`) || found2;
+      if (found2) { setResolvedLectureCacheItem(`${courseId}:${lectureId}`, found2); return found2; }
     }
 
     for (const tf of level3Folders.slice(0, 25)) {
@@ -2082,7 +2080,7 @@ async function findItemInChapterOrSubfolders(
         }
       }
       const found3 = tfItems.find((x: any) => String(x.id) === lectureId);
-      if (found3) return resolvedItemByIdCache.get(`${courseId}:${lectureId}`) || found3;
+      if (found3) { setResolvedLectureCacheItem(`${courseId}:${lectureId}`, found3); return found3; }
     }
   } catch {
     // ignore
@@ -2655,11 +2653,15 @@ app.get('/api/disha/video', async (req, res) => {
     // 3. Primary Resolver for recorded/DRM/Appx lectures (Strictly 1 call per owner to preserve Disha's 5/hr User-ID quota)
     if (needsDetailFetch() && lectureId) {
       const candidateOwners = getCandidateCourseOwners(rawBatchId || effectiveCourseId);
+      if (owner?.token && owner?.userId) {
+        candidateOwners.unshift({ token: owner.token, userId: owner.userId, ownerKey: owner.ownerKey || 'signed-in-user' });
+      }
       if (custom.token && custom.userId) {
         candidateOwners.unshift({ userId: custom.userId, token: custom.token, ownerKey: 'custom' });
       }
+      const uniqueCandidateOwners = candidateOwners.filter((item, index, all) => all.findIndex(x => x.userId === item.userId) === index);
 
-      for (const candOwner of candidateOwners.slice(0, 2)) {
+      for (const candOwner of uniqueCandidateOwners.slice(0, 2)) {
         if (!needsDetailFetch()) break;
         const ownerCid = getCourseIdForOwner(fetchCourseId, candOwner.ownerKey);
         const videoIdsToTry = [lectureId];
@@ -3051,7 +3053,8 @@ const resolveDishaPdfInfo = async (
   headerToken?: string,
   headerUserId?: string,
   knownUrl?: string,
-  knownKey?: string
+  knownKey?: string,
+  request?: any
 ) => {
   if (knownUrl && isRealMediaUrl(knownUrl) && isAllowedMediaUrl(knownUrl)) {
     return {
@@ -3068,7 +3071,7 @@ const resolveDishaPdfInfo = async (
   const cleanLectureId = String(lectureId || '').replace(/^att_/, '').replace(/_pdf$/, '');
   const effectiveCourseId = resolveEffectiveCourseId(batchId);
   const custom = sanitizeCustomCreds(headerToken, headerUserId);
-  const owner = await getBatchOwnerCreds(batchId || effectiveCourseId);
+  const owner = await getBatchOwnerCreds(batchId || effectiveCourseId, request);
   const token = custom.token || owner?.token;
   const userId = custom.userId || owner?.userId;
 
@@ -3103,8 +3106,12 @@ const resolveDishaPdfInfo = async (
       Boolean(candidateId) && resolveEffectiveCourseId(candidateId) === effectiveCourseId
     );
     const candidateOwners = getCandidateCourseOwners(batchId || effectiveCourseId);
+    if (owner?.token && owner?.userId) {
+      candidateOwners.unshift({ token: owner.token, userId: owner.userId, ownerKey: owner.ownerKey || 'signed-in-user' });
+    }
+    const uniqueOwners = candidateOwners.filter((item, index, all) => all.findIndex(x => x.userId === item.userId) === index);
 
-    for (const cOwner of candidateOwners.slice(0, 2)) {
+    for (const cOwner of uniqueOwners.slice(0, 2)) {
       if (pdfInfo.pdfUrl) break;
       for (const cidTry of candidateCourseIds) {
         if (pdfInfo.pdfUrl) break;
@@ -3143,7 +3150,7 @@ app.get('/api/disha/pdf', async (req, res) => {
     const headerToken = (req.headers['x-disha-token'] as string) || (req.query.token as string) || undefined;
     const headerUserId = (req.headers['x-disha-userid'] as string) || (req.query.userId as string) || undefined;
 
-    const { raw, pdfInfo } = await resolveDishaPdfInfo(batchId, lectureId, chapterId, headerToken, headerUserId);
+    const { raw, pdfInfo } = await resolveDishaPdfInfo(batchId, lectureId, chapterId, headerToken, headerUserId, undefined, undefined, req);
 
     if (!pdfInfo.pdfUrl) {
       res.status(404).json({
@@ -3191,7 +3198,8 @@ app.get('/api/disha/open-pdf', async (req, res) => {
       headerToken,
       headerUserId,
       knownUrl,
-      knownKey
+      knownKey,
+      req
     );
 
     if (!pdfInfo.pdfUrl) {
