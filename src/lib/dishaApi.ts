@@ -224,6 +224,18 @@ export function clearDishaCreds(): void {
   localStorage.removeItem(STORAGE_KEY);
 }
 
+export async function logoutDisha(creds: DishaCreds): Promise<void> {
+  try {
+    await fetch('/api/public/disha-record/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: creds.userId, token: creds.token }),
+    });
+  } finally {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+}
+
 function getAuthHeaders(): Record<string, string> {
   const creds = getSavedDishaCreds();
   if (!creds) return {};
