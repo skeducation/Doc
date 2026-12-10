@@ -1384,7 +1384,16 @@ function writeDonatedBatches(items: DonatedBatchRecord[]): void {
   fs.renameSync(temp, DONATED_BATCHES_FILE);
 }
 app.get('/api/donated-batches', (_req, res) => {
-  const items = readDonatedBatches().map(({ donorUserId, ...item }) => item);
+  const items = readDonatedBatches().map((item) => ({
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    shareUrl: item.shareUrl || '',
+    donorName: item.donorName,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    source: item.source || 'legacy',
+  }));
   res.setHeader('Cache-Control', 'no-store');
   res.json({ ok: true, batches: items });
 });
