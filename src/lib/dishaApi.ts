@@ -1,6 +1,5 @@
 // Disha transport compatibility. The legacy encrypted vault key is kept server-side;
 // public branding and app icons are independent from the API's legacy encryption seed.
-const STORAGE_KEY = 'gb_study_disha_creds';
 const BROWSER_VAULT_KEY = 'gb_study_browser_vault_v8';
 const AUTHORIZED_AISTUDIO_HOST_IDS = ['bp2pe6haf2dwum4edpuevn', '768338309943'];
 export const GB_IMMUTABLE_BRAND = 'HIMDOC';
