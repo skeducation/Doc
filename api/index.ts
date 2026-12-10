@@ -76,6 +76,33 @@ function verifyAndDeriveBrandKey(): {
 const BRAND_KEY_STATE = verifyAndDeriveBrandKey();
 const AES_KEY = BRAND_KEY_STATE.key;
 const DEFAULT_OWNER_POOL = BRAND_KEY_STATE.ownerPool;
+
+// Optional authorized owner credentials supplied through Railway Variables.
+// Format: DISHA_OWNER_POOL_JSON={"courseId":{"userId":"...","token":"..."}}
+// Secrets stay server-side; never expose this value through an API response or logs.
+type DishaOwnerCredential = { userId: string; token: string };
+const ENV_OWNER_POOL: Readonly<Record<string, ReadonlyArray<DishaOwnerCredential>>> = (() => {
+  try {
+    const parsed = JSON.parse(process.env.DISHA_OWNER_POOL_JSON || '{}');
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return Object.freeze({});
+    const result: Record<string, ReadonlyArray<DishaOwnerCredential>> = {};
+    for (const [courseId, value] of Object.entries(parsed as Record<string, unknown>)) {
+      const entries = Array.isArray(value) ? value : [value];
+      const clean = entries
+        .filter((entry: any) => entry && typeof entry === 'object')
+        .map((entry: any) => ({
+          userId: String(entry.userId || '').trim(),
+          token: String(entry.token || '').trim(),
+        }))
+        .filter((entry) => entry.userId && entry.token.length >= 20);
+      if (clean.length) result[String(courseId).trim()] = Object.freeze(clean);
+    }
+    return Object.freeze(result);
+  } catch {
+    console.error('[HIMDOC_OWNER_CONFIG] DISHA_OWNER_POOL_JSON is invalid JSON');
+    return Object.freeze({});
+  }
+})();
 const BUILTIN_BATCH_CATALOG = BRAND_KEY_STATE.batchCatalog;
 console.info('[HIMDOC_VAULT_READY]', { ownerPoolCount: Object.keys(DEFAULT_OWNER_POOL).length, batchCatalogCount: BUILTIN_BATCH_CATALOG.length });
 
@@ -135,6 +162,7 @@ function resolveCompositeCourseId(rawCourseId: string, fallbackCourseId?: string
 
 const POOL_USER_IDS = new Set([
   ...Object.values(DEFAULT_OWNER_POOL).map((o) => o.userId),
+  ...Object.values(ENV_OWNER_POOL).flatMap((entries) => entries.map((o) => o.userId)),
   '1332362',
 ]);
 
@@ -288,6 +316,9 @@ function getCandidateCourseOwners(batchId: string): Array<{ userId: string; toke
     }
   };
 
+  for (const envKey of [rawSuffix, cleanId, String(batchId || '').trim()]) {
+    for (const cred of ENV_OWNER_POOL[envKey] || []) addCandidate(`env:${envKey}`, cred);
+  }
   for (const k of poolKeys) {
     addCandidate(k, DEFAULT_OWNER_POOL[k]);
   }
