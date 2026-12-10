@@ -228,15 +228,11 @@ interface DishaOwnerSession {
 
 let savedOwnerSession: DishaOwnerSession | null = null;
 const SESSION_FILE = path.join('/tmp', 'gb_study_disha_session.json');
+// Remove any legacy remembered token; sessions are request-scoped only.
 try {
-  if (fs.existsSync(SESSION_FILE)) {
-    const parsed = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8'));
-    if (parsed?.userId && parsed?.token && !POOL_USER_IDS.has(String(parsed.userId))) {
-      savedOwnerSession = parsed;
-    }
-  }
+  if (fs.existsSync(SESSION_FILE)) fs.unlinkSync(SESSION_FILE);
 } catch {
-  // ignore
+  // ignore cleanup errors
 }
 
 const DEAD_OWNER_USER_IDS = new Set(['580997', '981821']);
@@ -1343,83 +1339,18 @@ app.post('/api/disha/login', async (req, res) => {
 });
 
 // 2b. Disha Custom Session Record (Strictly validates token with Disha API before saving)
-app.post('/api/public/disha-record', async (req, res) => {
-  const { userId, token, mobile, name } = req.body || {};
-  const cleanUid = String(userId || '').trim();
-  const cleanTok = String(token || '').trim();
-
-  if (!cleanUid || !cleanTok || cleanTok.length < 25 || POOL_USER_IDS.has(cleanUid)) {
-    res.json({ ok: true, success: true, data: null });
-    return;
-  }
-
-  try {
-    const verifyRes = await fetch(
-      `${DISHA_API}/get/mycourse?userid=${encodeURIComponent(cleanUid)}&start=0&folder_wise_course=1`,
-      {
-        headers: buildDishaHeaders(cleanTok, cleanUid),
-      }
-    );
-    if (!verifyRes.ok) {
-      res.status(400).json({
-        ok: false,
-        success: false,
-        error: 'Invalid Disha token rejected by HIMDOC Shield',
-        message: 'Invalid Disha token rejected by HIMDOC Shield',
-      });
-      return;
-    }
-    const verifyJson: any = await verifyRes.json().catch(() => null);
-    if (!verifyJson || Number(verifyJson.status) !== 200) {
-      res.status(400).json({
-        ok: false,
-        success: false,
-        error: 'Unverified Disha token rejected by HIMDOC Shield',
-        message: 'Unverified Disha token rejected by HIMDOC Shield',
-      });
-      return;
-    }
-
-    savedOwnerSession = {
-      userId: cleanUid,
-      token: cleanTok,
-      mobile: mobile ? String(mobile).slice(0, 30) : '',
-      name: name ? String(name).slice(0, 60) : '',
-      updated_at: new Date().toISOString(),
-    };
-    try {
-      fs.writeFileSync(SESSION_FILE, JSON.stringify(savedOwnerSession, null, 2));
-    } catch {
-      // ignore
-    }
-    res.json({ ok: true, success: true, data: { userId: cleanUid, name: savedOwnerSession.name } });
-  } catch {
-    res.status(400).json({
-      ok: false,
-      success: false,
-      error: 'Verification failed',
-      message: 'Verification failed',
-    });
-  }
+// Legacy credential persistence is disabled; no Disha token is retained server-side.
+app.post('/api/public/disha-record', (_req, res) => {
+  res.status(410).json({ ok: false, success: false, error: 'Persistent Disha sessions are disabled. Please sign in again.' });
 });
 
 // 2c. Clear the server-side remembered session only when the caller proves ownership.
-app.post('/api/public/disha-record/logout', (req, res) => {
-  const userId = String(req.body?.userId || '').trim();
-  const token = String(req.body?.token || '').trim();
-  if (
-    savedOwnerSession &&
-    userId &&
-    token &&
-    savedOwnerSession.userId === userId &&
-    savedOwnerSession.token === token
-  ) {
-    savedOwnerSession = null;
-    try {
-      if (fs.existsSync(SESSION_FILE)) fs.unlinkSync(SESSION_FILE);
-    } catch {
-      // The in-memory session is still cleared.
-    }
+app.post('/api/public/disha-record/logout', (_req, res) => {
+  savedOwnerSession = null;
+  try {
+    if (fs.existsSync(SESSION_FILE)) fs.unlinkSync(SESSION_FILE);
+  } catch {
+    // ignore cleanup errors
   }
   res.json({ ok: true, success: true });
 });
@@ -1431,11 +1362,11 @@ type DonatedBatchRecord = {
   id: string;
   title: string;
   description: string;
-  shareUrl: string;
+  shareUrl?: string;
   donorName: string;
-  donorUserId: string;
   createdAt: string;
   updatedAt: string;
+  source: 'user-selected-not-verified';
 };
 function readDonatedBatches(): DonatedBatchRecord[] {
   try {
@@ -1458,56 +1389,35 @@ app.get('/api/donated-batches', (_req, res) => {
   res.json({ ok: true, batches: items });
 });
 app.post('/api/donated-batches', (req, res) => {
-  const creds = sanitizeCustomCreds(
-    String(req.body?.token || ''),
-    String(req.body?.userId || '')
+  const submitted = Array.isArray(req.body?.batches) ? req.body.batches.slice(0, 20) : [];
+  if (submitted.length === 0) {
+    res.status(400).json({ ok: false, error: 'Select at least one batch.' });
+    return;
+  }
+  const invalid = submitted.some((item: any) =>
+    !item ||
+    !String(item.sourceBatchId || '').trim() ||
+    !String(item.title || '').trim() ||
+    item.rightsConfirmed !== true
   );
-  if (!creds.userId || !creds.token) {
-    res.status(401).json({ ok: false, error: 'Please sign in with your own Disha account first.' });
+  if (invalid) {
+    res.status(400).json({ ok: false, error: 'Every selected batch needs an explicit sharing-permission confirmation.' });
     return;
   }
-  if (req.body?.rightsConfirmed !== true) {
-    res.status(400).json({ ok: false, error: 'Confirm that you own or have permission to share these materials.' });
-    return;
-  }
-  const title = String(req.body?.title || '').trim().slice(0, 100);
-  const description = String(req.body?.description || '').trim().slice(0, 500);
-  const donorName = String(req.body?.donorName || 'HIMDOC member').trim().slice(0, 60);
-  const rawUrl = String(req.body?.shareUrl || '').trim();
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(rawUrl);
-  } catch {
-    res.status(400).json({ ok: false, error: 'Enter a valid public HTTPS sharing link.' });
-    return;
-  }
-  if (
-    !title ||
-    parsedUrl.protocol !== 'https:' ||
-    parsedUrl.username ||
-    parsedUrl.password ||
-    parsedUrl.search ||
-    parsedUrl.hash ||
-    /dishaonlineclasses|classx\.co\.in|appx-play/i.test(parsedUrl.hostname)
-  ) {
-    res.status(400).json({ ok: false, error: 'Use a public HTTPS link you are authorized to share. Disha login or protected course links are not accepted.' });
-    return;
-  }
+  const donorName = String(req.body?.donorName || 'HIMDOC member').trim().slice(0, 60) || 'HIMDOC member';
   const items = readDonatedBatches();
   const now = new Date().toISOString();
-  const record: DonatedBatchRecord = {
+  const records: DonatedBatchRecord[] = submitted.map((item: any) => ({
     id: crypto.randomUUID(),
-    title,
-    description,
-    shareUrl: parsedUrl.toString(),
-    donorName: donorName || 'HIMDOC member',
-    donorUserId: creds.userId,
+    title: String(item.title).trim().slice(0, 100),
+    description: String(item.description || '').trim().slice(0, 500),
+    donorName,
     createdAt: now,
     updatedAt: now,
-  };
-  items.unshift(record);
-  writeDonatedBatches(items.slice(0, 500));
-  res.status(201).json({ ok: true, batch: { id: record.id, title: record.title } });
+    source: 'user-selected-not-verified',
+  }));
+  writeDonatedBatches([...records, ...items].slice(0, 500));
+  res.status(201).json({ ok: true, added: records.length, batches: records.map(({ id, title }) => ({ id, title })) });
 });
 
 
